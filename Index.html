@@ -4,75 +4,50 @@
 <meta charset="utf-8">
 <base target="_top">
 <style>
-:root{font:17px/1.5 system-ui,sans-serif;color:#232834;background:#f5f3ed;--ink:#252b38;--accent:#254bc1;--line:#dddcd5;--muted:#555d6b;--paper:#fffefa}
-*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}
-header{background:var(--paper);border-bottom:1px solid var(--line)}
-header>div{max-width:78rem;width:calc(100% - 3rem);margin:auto;min-height:74px;display:flex;align-items:center;justify-content:space-between;gap:1rem}
-.brand{display:flex;align-items:center;gap:.7rem;font-weight:760;font-size:1.18rem;letter-spacing:-.015em}
-.mark{display:grid;place-items:center;width:42px;height:42px;background:#e7ebff;color:var(--accent);border-radius:12px}
-svg{width:22px;height:22px;flex:none}main{max-width:78rem;width:calc(100% - 3rem);margin:auto;padding:2rem 0 4rem}
-main.signed-in{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:1.35rem;align-items:start}
-.workspace{min-width:0}
-h1,h2,p{margin:0 0 .65rem}h1{font-size:clamp(1.75rem,5vw,2.55rem);line-height:1.13;letter-spacing:-.042em}
-h2{font-size:1.08rem;line-height:1.3}.muted,small{color:var(--muted);font-size:.92rem}small{display:block}
-button,input,select{min-height:52px;font:inherit;color:inherit;border:1px solid #aaaebb;border-radius:10px;background:white;padding:.55rem .75rem}
+:root{font:17px/1.48 system-ui,sans-serif;color:#162433;background:#f1f4f5;--ink:#112636;--accent:#096e57;--line:#dae3e5;--muted:#49616d}
+*{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}
+header{background:var(--ink);color:#fff}header>div,main{width:min(calc(100% - 2rem),64rem);margin:auto}
+header>div{min-height:67px;display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.brand{display:flex;align-items:center;gap:.65rem;font-weight:760;letter-spacing:-.02em;font-size:1.16rem}
+.mark{width:39px;height:39px;display:grid;place-items:center;border-radius:9px;background:#cbf1e7;color:#075944}
+svg{width:22px;height:22px;flex:none}main{padding:1.3rem 0 4rem}
+nav{display:flex;align-items:center;gap:.5rem;margin:0 0 1.1rem}nav:empty{display:none}
+nav button{display:flex;align-items:center;gap:.55rem;border:0;background:#e3eaec;color:#263e49}
+nav button[aria-current=page]{background:var(--ink);color:#fff}
+button,input,select{min-height:49px;font:inherit;color:inherit;border:1px solid #a5b6bb;border-radius:9px;background:#fff;padding:.55rem .8rem}
 button{cursor:pointer;font-weight:650}button:disabled{opacity:.55;cursor:default}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.primary{color:white;background:var(--accent);border-color:var(--accent)}.full{width:100%}
-nav{display:grid;gap:.35rem;position:sticky;top:1rem;background:var(--paper);border:1px solid var(--line);padding:.5rem;border-radius:14px}
-nav:empty{display:none}nav button{display:flex;align-items:center;text-align:left;gap:.55rem;min-width:0;border:0;background:transparent;color:var(--muted);font-size:.94rem}
-nav [aria-current=page]{color:#1e39a1;background:#e8edff}
-.card,.records{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:1rem;margin-bottom:.8rem}
-.login{max-width:30rem;margin:2.5rem auto;padding:clamp(1rem,5vw,2rem)}.login button{margin-top:.6rem}
-label{display:grid;gap:.3rem;margin:.4rem 0 .8rem;font-weight:650}label input,label select{width:100%;min-width:0}
-.grid,.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.55rem}
-.tools{margin:.7rem 0 1rem}.tools button{min-height:52px;background:var(--paper)}
-.section-heading{background:#272f49;color:#fff;border-radius:16px;padding:clamp(1.05rem,4vw,1.6rem);margin-bottom:1rem}
-.section-heading p{margin-bottom:0;color:#e2e7ff}.section-heading h1{margin-bottom:.35rem}
-.row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.95rem .15rem;overflow-wrap:anywhere}
-.row + .row{border-top:1px solid var(--line)}.row h2{margin:0 0 .2rem}
-.item-line{display:flex;align-items:flex-start;gap:.7rem;min-width:0}
-.item-icon{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:9px;background:#eceeff;color:#2946a4}
-.amount{text-align:right;flex:none;max-width:47%}.amount strong{display:block;font-size:1.45rem;line-height:1.15}
-.order-amount strong{color:#2146b5}
-.tag{display:inline-block;border-radius:7px;padding:.15rem .5rem;margin:.25rem 0;background:#dcefe5;color:#194d3b;font-weight:700;font-size:.84rem}
-.tag.alert{background:#ffe1dc;color:#8a2425}.tag.warn{background:#ffedce;color:#684112}
-.notice{padding:.8rem;border-radius:10px;background:#ddf2e9;color:#134a39}.notice:empty{display:none}.notice.error{background:#ffe4e1;color:#8c2220}
-.quantity{display:grid;grid-template-columns:58px 1fr 58px;gap:.55rem}.quantity button{font-size:1.35rem;background:#e7ebff;color:var(--accent)}.quantity input{text-align:center;font-weight:750}
-.use-form{max-width:35rem}
-dialog{border:1px solid var(--line);border-radius:16px;padding:1.2rem;color:inherit;width:min(32rem,calc(100% - 2rem));max-height:90vh}
-dialog::backdrop{background:#25263888}.actions{display:flex;gap:.55rem;flex-wrap:wrap;margin:.75rem 0 0}
-#codeOutput{overflow-wrap:anywhere;user-select:all;font-family:monospace}
-@media(max-width:760px){
-  header>div,main{width:calc(100% - 1.5rem)}header>div{min-height:64px}
-  main,main.signed-in{display:block;padding-top:1rem;padding-bottom:6rem}
-  nav{position:fixed;z-index:2;inset:auto 0 0;display:flex;gap:.2rem;border-radius:0;padding:.3rem .4rem max(.35rem,env(safe-area-inset-bottom))}
-  nav button{flex:1;flex-direction:column;justify-content:center;text-align:center;font-size:.83rem;padding:.3rem;min-height:61px}
-  .item-icon{width:36px;height:36px}.item-icon svg{width:18px;height:18px}.amount strong{font-size:1.2rem}
-}
+:focus-visible{outline:3px solid #078469;outline-offset:2px}
+.primary{background:var(--accent);border-color:var(--accent);color:#fff}.full{width:100%}
+h1,h2,p{margin:0 0 .6rem}h1{font-size:clamp(1.7rem,5vw,2.6rem);line-height:1.12;letter-spacing:-.04em}h2{font-size:1.03rem}
+.section-heading{padding:.3rem 0 .6rem}.section-heading p{color:var(--muted)}
+.muted,small{display:block;color:var(--muted);font-size:.9rem}
+.card,.records{background:#fff;border:1px solid var(--line);border-radius:12px;padding:1rem;margin:.65rem 0}
+.records{padding:0 .9rem}.row{display:flex;justify-content:space-between;align-items:center;gap:.8rem;overflow-wrap:anywhere;padding:.8rem 0}
+.row + .row{border-top:1px solid var(--line)}.row h2{margin:0 0 .18rem}
+.item-line{display:flex;align-items:center;gap:.65rem;min-width:0}.item-icon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:8px;background:#e3f2ee;color:var(--accent)}
+.amount{text-align:right;flex:none;max-width:45%}.amount strong{display:block;font-size:1.35rem;line-height:1.2}
+.tag{font-size:.85rem;display:inline-block;margin:.25rem 0;background:#fff1cc;color:#644013;border-radius:6px;padding:.1rem .4rem}
+.tools{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem;margin:.7rem 0 1rem}
+.tools button:not(.primary){background:#fff}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.55rem}
+label{display:grid;gap:.3rem;margin:.4rem 0 .75rem;font-weight:650}label input,label select{width:100%;min-width:0}
+.notice{padding:.75rem;border-radius:9px;background:#dff2e9;color:#154937}.notice:empty{display:none}.notice.error{background:#ffe4df;color:#822921}
+.quantity{display:grid;grid-template-columns:52px 1fr 52px;gap:.5rem}.quantity button{font-size:1.35rem;background:#e4f1ec;color:var(--accent)}.quantity input{text-align:center;font-weight:750}.use-form{max-width:35rem}
+dialog{border:1px solid var(--line);border-radius:13px;padding:1.15rem;color:inherit;width:min(32rem,calc(100% - 2rem));max-height:90vh}dialog::backdrop{background:#14273388}
+.actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.8rem}
+@media(max-width:560px){nav button{flex:1;justify-content:center}.tools button{flex:1 0 130px}.item-icon{width:31px;height:31px}.item-icon svg{width:17px;height:17px}}
 </style>
 </head>
 <body>
-<header><div><span class="brand"><span class="mark" id="mark"></span>Stock Planner</span><button id="logout" hidden>Sign out</button></div></header>
-<main id="layout">
+<header><div><span class="brand"><span class="mark" id="mark"></span>Stock Record</span></div></header>
+<main>
   <nav id="nav" aria-label="Main"></nav>
-  <div class="workspace">
   <p id="message" class="notice" role="status"></p>
-  <section class="card login" id="signin">
-    <h1>Sign in</h1>
-    <form id="workerForm">
-      <label>Staff access code<input id="accessCode" required type="password" autocomplete="off"></label>
-      <button class="primary full">Sign in</button>
-    </form>
-    <button class="full" id="adminLogin">Admin sign in</button>
-  </section>
   <section id="screen"></section>
-  </div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
 const screen = $('screen');
-let access = '', view, selected = 'Full Stock Record', factory = '', pendingUse;
+let view, selected = 'Full Stock', factory = '', pendingUse;
 const icons = {stock:'M3 8v9l9 5 9-5V8l-9-5zM3 8l9 5 9-5m-9 5v9',
   use:'M12 4v16M4 12h16', plan:'M4 20V4m0 16h16M8 16l4-5 3 2 5-7'};
 function icon(key) {
@@ -124,39 +99,17 @@ function num(value) {
 function today() {return new Date(Date.now()+8*3600000).toISOString().slice(0,10);}
 function factories() {return [...new Set(view.items.map(item => item.factory))];}
 function visibleItems() {return view.items.filter(item => item.factory === factory);}
-async function login(code) {
-  const controls = [...$('signin').querySelectorAll('button')];
-  controls.forEach(control => {control.disabled = true;});
-  notice('Signing in…');
+async function load() {
+  notice('Loading your stock…');
   try {
-    const next = await rpc('webView',code);
-    access = code;
-    view = next;
-    factory = factories()[0] || '';
-    selected = view.admin ? 'Full Stock Record' : 'Daily Use';
-    $('layout').classList.add('signed-in');
-    $('signin').hidden = true;
-    $('logout').hidden = false;
-    $('accessCode').value = '';
-    draw();
+    await reload();
     notice('');
   } catch (error) {
     notice(error.message,true);
-  } finally {
-    controls.forEach(control => {control.disabled = false;});
   }
 }
-$('workerForm').onsubmit = event => {event.preventDefault();login($('accessCode').value.trim());};
-$('adminLogin').onclick = () => login('');
-$('logout').onclick = () => {
-  view = undefined; access = ''; pendingUse = undefined;
-  $('layout').classList.remove('signed-in');
-  $('nav').replaceChildren(); screen.replaceChildren();
-  $('signin').hidden = false; $('logout').hidden = true;
-  notice('');
-};
 function draw() {
-  const tabs = view.admin ? [['Full Stock Record','stock'],['Daily Use','use'],['Estimated Monthly Use','plan']] : [['Daily Use','use']];
+  const tabs = [['Full Stock','stock'],['Daily Use','use']];
   $('nav').replaceChildren(...tabs.map(([title,symbol]) => {
     const entry = button(title,() => {selected=title;notice('');draw();});
     entry.prepend(icon(symbol));
@@ -164,13 +117,12 @@ function draw() {
     return entry;
   }));
   const heading = node('div','','section-heading');
-  const descriptions = {'Full Stock Record':'See what is on hand.',
-    'Daily Use':'Choose an item and enter the amount used.',
-    'Estimated Monthly Use':'See what to buy before stock runs out.'};
+  const descriptions = {'Full Stock':'Check what is on hand.', 'Daily Use':'Choose an item and enter the amount used.'};
   heading.append(node('h1',selected),node('p',descriptions[selected]));
   screen.replaceChildren(heading);
   if (!factory) {
-    screen.append(node('p','No factory items have been set up yet.','muted'));
+    screen.append(node('p','No items yet. Import your monthly stock file to begin.','muted'),
+      button('Import monthly Excel',importDialog,'primary'));
     return;
   }
   if (factories().length > 1) {
@@ -180,7 +132,7 @@ function draw() {
     screen.append(field('Factory',factoryPicker));
   } else screen.append(node('p',factory,'muted'));
   if (selected === 'Daily Use') dailyUse();
-  else records(selected === 'Estimated Monthly Use');
+  else records();
 }
 function dailyUse() {
   const form = node('form','','card use-form');
@@ -204,82 +156,56 @@ function dailyUse() {
     save.disabled = true;
     const active = view;
     try {
-      await rpc('webUse',{factory,code:item.value,quantity:quantity.valueAsNumber,request:pendingUse.id},access);
+      await rpc('webUse',{factory,code:item.value,quantity:quantity.valueAsNumber,request:pendingUse.id},'');
       if (view !== active) return;
       pendingUse = undefined;
       notice('Usage saved.');
       quantity.value = '1';
-      if (view.admin) await reload();
+      await reload();
     } catch (error) {
       if (view === active) notice(error.message,true);
     } finally {save.disabled = false;}
   };
   screen.append(form);
 }
-function records(plan) {
+function records() {
   const tools = node('div','','tools');
-  if (plan) tools.append(button('Set worker count',() => stockDialog('workers')),
-    button('Set usage estimate',() => stockDialog('estimate')));
-  else tools.append(button('Confirm stock count',() => stockDialog('balance')),
-    button('Add supplier order',() => stockDialog('order')),button('Receive order',() => stockDialog('receive')),
-    button('Staff access',staffDialog));
-  screen.append(tools);
+  tools.append(button('Import monthly Excel',importDialog,'primary'),
+    button('Confirm stock count',() => stockDialog('balance')),
+    button('Add order',() => stockDialog('order')),button('Receive order',() => stockDialog('receive')));
   const search = node('input');
   search.type = 'search'; search.placeholder = 'Search items'; search.setAttribute('aria-label','Search items');
   search.className = 'full';
   const list = node('div','','records');
-  const statusFilter = select([['all','All items'],['attention','Needs attention']]);
-  statusFilter.setAttribute('aria-label','Filter purchase status');
-  const filters = node('div','','grid'); filters.append(search); if (plan) filters.append(statusFilter);
-  filters.style.marginBottom = '.8rem';
-  screen.append(filters,list);
+  screen.append(tools,search,list);
   function paint() {
     const term = search.value.toLowerCase().trim();
-    let rows = view.forecast.filter(row => row[0] === factory && String(row[2] + ' ' + row[1]).toLowerCase().includes(term));
-    if (plan && statusFilter.value === 'attention') rows = rows.filter(row => row[12] !== 'OK');
-    if (plan) rows.sort((a,b) => priority(a[12])-priority(b[12]));
-    list.replaceChildren(...rows.map(row => resultRow(row,plan)));
+    const rows = visibleItems().filter(row => (row.name + ' ' + row.code).toLowerCase().includes(term));
+    list.replaceChildren(...rows.map(resultRow));
     if (!rows.length) list.append(node('p','No matching items.','muted'));
   }
-  search.oninput = statusFilter.onchange = paint;
+  search.oninput = paint;
   paint();
 }
-function priority(status) {
-  if (status.startsWith('Urgent')) return 0;
-  if (status === 'Order now') return 1;
-  if (status === 'OK') return 3;
-  return 2;
-}
-function resultRow(row,plan) {
+function resultRow(row) {
   const item = node('article','','row');
   const content = node('div');
-  const amount = node('div','','amount' + (plan ? ' order-amount' : ''));
+  const amount = node('div','','amount');
   const line = node('div','','item-line');
   const mark = node('span','','item-icon');
-  mark.append(icon(plan ? 'plan' : 'stock'));
+  mark.append(icon('stock'));
   line.append(mark,content);
-  content.append(node('h2',row[2]));
-  if (plan) {
-    const status = row[12];
-    content.append(node('span',status,'tag ' + (priority(status) < 2 ? 'alert' : status === 'OK' ? '' : 'warn')));
-    if (row[9]) content.append(node('small','Stock may run out: ' + row[9]));
-    if (row[11]) content.append(node('small','Need stock by: ' + row[11]));
-    if (row[6] !== '') content.append(node('small','30-day estimate: ' + num(row[6]) + ' ' + row[3]));
-    if (row[8] > 0) content.append(node('small','On order: ' + num(row[8]) + ' ' + row[3]));
-    amount.append(node('strong',num(row[10])),node('small',row[10] === '' ? 'Check data' : 'Suggested order · ' + row[3]));
-  } else {
-    content.append(node('small',row[1] + ' · ' + row[3]));
-    if (row[12] === 'Verify stock balance') content.append(node('span','Verify balance','tag warn'));
-    amount.append(node('strong',num(row[7])),node('small','On hand'));
-  }
+  content.append(node('h2',row.name),node('small',row.code + ' · ' + row.unit));
+  if (row.asOf) content.append(node('small','Count date: ' + row.asOf));
+  if (!row.confirmed) content.append(node('span','Count not confirmed','tag'));
+  amount.append(node('strong',num(row.balance)),node('small','On hand'));
   item.append(line,amount);
   return item;
 }
 async function reload() {
-  const active = view;
-  const next = await rpc('webView',access);
-  if (view !== active) return;
+  const next = await rpc('webCurrent');
   view = next;
+  if (!factories().includes(factory)) factory = factories()[0] || '';
   draw();
 }
 function modal(title) {
@@ -291,7 +217,7 @@ function modal(title) {
   return panel;
 }
 function stockDialog(mode) {
-  const titles = {balance:'Confirm stock count',order:'Add supplier order',receive:'Receive order',workers:'Set worker count',estimate:'Set usage estimate'};
+  const titles = {balance:'Confirm stock count',order:'Add order',receive:'Receive order'};
   const panel = modal(titles[mode]);
   const form = node('form');
   const items = visibleItems();
@@ -300,37 +226,16 @@ function stockDialog(mode) {
     (items.find(item => item.code === order.code)?.name || order.code) + ' · ' + order.remaining + ' · ' + (order.due || 'No date')]) :
     items.map(item => [item.code,item.name]));
   const quantity = node('input');
-  quantity.type = 'number';quantity.min = '0';quantity.step = mode === 'workers' ? '1' : 'any';quantity.required = true;
-  const basedOnWorkers = select([['yes','Yes'],['no','No']]);
-  const baselineWorkers = node('input');
-  baselineWorkers.type = 'number';baselineWorkers.min = '1';baselineWorkers.step = '1';
-  const baselineField = field('Workers in the estimate month',baselineWorkers);
-  function estimateInputs() {
-    baselineField.hidden = basedOnWorkers.value !== 'yes';
-    baselineWorkers.required = !baselineField.hidden;
-  }
-  if (mode === 'estimate') {
-    choices.onchange = () => {
-      const saved = view.estimates.find(row => row.factory === factory && row.code === choices.value);
-      basedOnWorkers.value = saved?.basedOnWorkers === false ? 'no' : 'yes';
-      baselineWorkers.value = saved?.baselineWorkers ?? '';
-      quantity.value = saved?.monthly ?? '';
-      estimateInputs();
-    };
-    basedOnWorkers.onchange = estimateInputs;
-    choices.onchange();
-  }
+  quantity.type = 'number';quantity.min = '0';quantity.step = 'any';quantity.required = true;
   const date = node('input');
   date.type = 'date';date.value = today();date.required = true;
-  if (mode === 'workers') quantity.value = view.counts.find(row => row[0] === factory)?.[1] ?? '';
   if (mode === 'receive') {
     choices.onchange = () => {quantity.value = orders.find(order => order.row === Number(choices.value))?.remaining ?? '';};
     choices.onchange();
   }
-  if (mode !== 'workers') form.append(field(mode === 'receive' ? 'Order' : 'Item',choices));
-  form.append(field(mode === 'workers' ? 'Current workers' : mode === 'balance' ? 'End-of-day stock count' : mode === 'estimate' ? 'Monthly use estimate' : 'Quantity',quantity));
-  if (mode === 'estimate') form.append(field('Adjust for worker count?',basedOnWorkers),baselineField);
-  else if (mode !== 'workers') form.append(field(mode === 'order' ? 'Expected arrival date' : 'Date',date));
+  form.append(field(mode === 'receive' ? 'Order' : 'Item',choices),
+    field(mode === 'balance' ? 'End-of-day stock count' : 'Quantity',quantity),
+    field(mode === 'order' ? 'Expected arrival date' : 'Date',date));
   if (mode === 'balance') form.append(node('p','Use a closing count. Usage on that date is assumed to be included.','muted'));
   const save = node('button','Save','primary');
   save.disabled = mode === 'receive' && !orders.length;
@@ -345,8 +250,7 @@ function stockDialog(mode) {
     const order = mode === 'receive' ? orders.find(entry => entry.row === Number(choices.value)) : null;
     try {
       await rpc('webStock',{mode,factory,code:order?.code || choices.value,row:order?.row || 0,
-        quantity:quantity.valueAsNumber,date:date.value,
-        basedOnWorkers:basedOnWorkers.value === 'yes',baselineWorkers:baselineWorkers.value});
+        quantity:quantity.valueAsNumber,date:date.value});
       panel.close();
       await reload();notice('Saved.');
     } catch (error) {
@@ -354,40 +258,53 @@ function stockDialog(mode) {
     } finally {save.disabled = false;}
   };
 }
-function staffDialog() {
-  const panel = modal('Staff access');
+function importDialog() {
+  const panel = modal('Import monthly Excel');
   const form = node('form');
-  const name = node('input');name.required = true;
-  const feedback = node('p','','notice');
-  const code = node('p');code.id = 'codeOutput';
-  const list = node('div');
-  const send = node('button','Create access code','primary');
-  function show() {
-    list.replaceChildren(...view.staff.map(staff => {
-      const line = node('div','','row');
-      line.append(node('span',staff.name + ' · ' + staff.factory),button('Revoke',async () => {
-        if (!window.confirm('Revoke access for ' + staff.name + '?')) return;
-        try {view.staff = (await rpc('webStaff',{id:staff.id})).staff;show();}
-        catch(error){feedback.textContent = error.message;}
-      }));
-      return line;
-    }));
-  }
-  form.append(field('Staff name',name),node('p','Factory: ' + factory,'muted'),send);
-  panel.append(form,feedback,code,list,button('Close',() => panel.close()));
-  show();panel.showModal();
+  const file = node('input');
+  file.type = 'file'; file.accept = '.xlsx'; file.required = true;
+  const month = node('input');
+  month.type = 'month'; month.required = true;
+  const current = new Date(today() + 'T00:00:00Z');
+  month.value = new Date(Date.UTC(current.getUTCFullYear(),current.getUTCMonth(),0)).toISOString().slice(0,7);
+  const location = node('input');
+  location.required = true; location.value = factory; location.setAttribute('list','factoryNames');
+  const options = node('datalist'); options.id = 'factoryNames';
+  options.append(...factories().map(name => new Option(name,name)));
+  const status = node('p','','notice'); status.setAttribute('role','status');
+  const save = node('button','Import','primary');
+  const controls = node('div','','actions');
+  controls.append(save,button('Close',() => panel.close()));
+  form.append(field('Excel file (.xlsx)',file),field('Stock month',month),field('Factory or warehouse',location),
+    options,node('p','Use the workbook with your Full Stock tab. Existing entries are kept when they differ.','muted'),status,controls);
+  panel.append(form);panel.showModal();
   form.onsubmit = async event => {
-    event.preventDefault();send.disabled = true;
+    event.preventDefault();
+    if (file.files[0].size > 3000000) {status.textContent = 'Choose an .xlsx file under 3 MB.';return;}
+    save.disabled = true;
+    status.className = 'notice';
+    status.textContent = 'Importing…';
     try {
-      const result = await rpc('webStaff',{name:name.value,factory});
-      view.staff = result.staff;
-      feedback.textContent = 'Copy this code and send it privately to the staff member.';
-      code.textContent = result.code;
-      name.value = '';show();
-    } catch(error) {feedback.textContent = error.message;}
-    finally {send.disabled = false;}
+      const contents = await new Promise((resolve,reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file.files[0]);
+      });
+      const result = await rpc('webImportMonth',{file:contents,month:month.value,factory:location.value});
+      factory = location.value.trim();
+      await reload();
+      const notes = [result.items + ' items added', result.updated + ' counts updated', result.usage + ' usage entries added'];
+      if (result.conflicts) notes.push(result.conflicts + ' different or ambiguous entries kept as-is');
+      if (result.older) notes.push(result.older + ' newer counts kept');
+      if (result.missing) notes.push(result.missing + ' source items missing a valid balance');
+      status.textContent = notes.join(' · ');
+    } catch (error) {
+      status.className = 'notice error'; status.textContent = error.message || 'Could not import this workbook.';
+    } finally {save.disabled = false;}
   };
 }
+load();
 </script>
 </body>
 </html>

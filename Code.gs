@@ -139,22 +139,32 @@ function pretty_(value) {
   return Math.round(value * 1000000) / 1000000;
 }
 
+function actualBalance_(row, usage, orders, today, zone) {
+  const snapshot = day_(row[4],zone);
+  const balance = number_(row[5]);
+  if (snapshot === null || snapshot > today || balance === null) return null;
+  const after = value => {
+    const date = day_(value,zone);
+    return date !== null && date > snapshot && date <= today;
+  };
+  const used = usage.reduce((sum,line) => sum + (after(line[0]) ? number_(line[3]) ?? 0 : 0),0);
+  const received = orders.reduce((sum,line) => sum + (after(line[6]) ? number_(line[5]) ?? 0 : 0),0);
+  return pretty_(balance - used + received);
+}
+
 function calculate_(items, usage, orders, headcounts, today, zone) {
   const people = new Map(headcounts.filter(row => row[0]).map(row => [key_(row[0],''),number_(row[1])]));
   const useByItem = index_(usage);
   const ordersByItem = index_(orders.map(row => [null,...row]));
   return items.filter(row => row[0] && row[1] && row[2]).map(row => {
-    const [factory, code, item, unit, snapshot, balance, workerBased, leadValue, safetyValue, packValue, baseWorkers, baseMonthly, confirmed] = row;
+    const [factory, code, item, unit, , , workerBased, leadValue, safetyValue, packValue, baseWorkers, baseMonthly, confirmed] = row;
     const workers = people.get(key_(factory,'')) ?? null;
     const id = key_(factory,code);
-    const asOf = day_(snapshot,zone);
     const daily = new Map();
-    let usedAfter = 0;
     for (const [when,,,quantity, count] of useByItem.get(id) || []) {
       const date = day_(when,zone);
       const used = number_(quantity);
       if (date === null || date > today || used === null) continue;
-      if (asOf !== null && date > asOf) usedAfter += used;
       if (date >= today-35 && date < today) {
         const total = daily.get(date) || {used:0, workers:null, inconsistent:false};
         total.used += used;
@@ -165,14 +175,12 @@ function calculate_(items, usage, orders, headcounts, today, zone) {
       }
     }
     const pending = new Map();
-    let receipts = 0;
     let uncertain = false;
     for (const [,,,ordered, expected, delivered, arrival, cancelled] of ordersByItem.get(id) || []) {
       const qty = number_(ordered);
       const received = number_(delivered) ?? 0;
       const receivedOn = day_(arrival,zone);
       if (received > 0 && (receivedOn === null || receivedOn > today || qty === null || received > qty)) uncertain = true;
-      if (asOf !== null && receivedOn !== null && receivedOn > asOf && receivedOn <= today) receipts += received;
       if (yes_(cancelled) || qty === null || qty <= received) continue;
       const due = day_(expected,zone);
       if (due === null || due <= today) {
@@ -206,8 +214,7 @@ function calculate_(items, usage, orders, headcounts, today, zone) {
         source = 'Monthly baseline';
       }
     }
-    const current = number_(balance);
-    const onHand = current === null || asOf === null || asOf > today ? null : pretty_(current - usedAfter + receipts);
+    const onHand = actualBalance_(row,useByItem.get(id) || [],ordersByItem.get(id) || [],today,zone);
     const initial = [factory,code,item,unit,workers ?? '',rate === null ? '' : pretty_(rate),
       rate === null ? '' : pretty_(rate * 30),onHand ?? ''];
     if (!yes_(confirmed) || onHand === null || onHand < 0) return [...initial,'','','','','Verify stock balance',source];
@@ -429,4 +436,206 @@ function nextRow_(rows, sheet) {
   const row = index + 3;
   if (row > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), row - sheet.getMaxRows());
   return row;
+}
+
+function webCurrent() {
+  ownerOnly_();
+  const db = webDb_();
+  const model = models_(db);
+  const usage = index_(table_(db.getSheetByName('Daily Use'),1,5));
+  const orders = index_(model.orders.map(row => [null,...row]));
+  return {
+    items:model.items.map(row => {
+      const id = key_(row[0],row[1]);
+      return {factory:String(row[0]),code:String(row[1]),name:String(row[2]),unit:String(row[3]),
+        balance:actualBalance_(row,usage.get(id) || [],orders.get(id) || [],model.today,model.zone),
+        asOf:iso_(day_(row[4],model.zone)), confirmed:yes_(row[12])};
+    }),
+    orders:model.orders.flatMap((row,index) => {
+      const remaining = (number_(row[2]) ?? 0) - (number_(row[4]) ?? 0);
+      return row[0] && row[1] && remaining > 0 && !yes_(row[6])
+        ? [{row:index+2,factory:String(row[0]),code:String(row[1]),remaining,due:iso_(day_(row[3],model.zone))}] : [];
+    })
+  };
+}
+
+function xlsxXml_(file, path) {
+  const blob = file.get(path);
+  if (!blob) throw new Error('Could not read the Excel workbook.');
+  return XmlService.parse(blob.getDataAsString('UTF-8')).getRootElement();
+}
+
+function xlsxStock_(encoded) {
+  if (typeof encoded !== 'string' || encoded.length > 4000000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
+    throw new Error('Choose an .xlsx file under 3 MB.');
+  }
+  const bytes = Utilities.base64Decode(encoded);
+  if ((bytes[0] & 255) !== 80 || (bytes[1] & 255) !== 75) throw new Error('Choose a valid .xlsx file.');
+  const files = new Map(Utilities.unzip(Utilities.newBlob(bytes,'application/zip','stock.zip'))
+    .map(file => [file.getName(),file]));
+  const book = xlsxXml_(files,'xl/workbook.xml');
+  const ns = book.getNamespace();
+  const relNs = XmlService.getNamespace('http://schemas.openxmlformats.org/officeDocument/2006/relationships');
+  const tab = book.getChild('sheets',ns)?.getChildren('sheet',ns).find(sheet => sheet.getAttribute('name').getValue() === 'Full Stock');
+  if (!tab) throw new Error('The workbook needs a tab named Full Stock.');
+  if (yes_(book.getChild('workbookPr',ns)?.getAttribute('date1904')?.getValue()) ||
+      book.getChild('workbookPr',ns)?.getAttribute('date1904')?.getValue() === '1') {
+    throw new Error('This workbook uses a different Excel date system.');
+  }
+  const relId = tab.getAttribute('id',relNs)?.getValue();
+  const rels = xlsxXml_(files,'xl/_rels/workbook.xml.rels');
+  const target = rels.getChildren('Relationship',rels.getNamespace())
+    .find(row => row.getAttribute('Id').getValue() === relId)?.getAttribute('Target').getValue();
+  if (!target || !/^(?:\/xl\/)?worksheets\/[a-z0-9_.-]+\.xml$/i.test(target)) throw new Error('Could not read the Full Stock tab.');
+  const shared = files.has('xl/sharedStrings.xml') ? xlsxXml_(files,'xl/sharedStrings.xml') : null;
+  const strings = shared ? shared.getChildren('si',shared.getNamespace()).map(xlsxText_) : [];
+  const sheet = xlsxXml_(files,target.startsWith('/') ? target.slice(1) : 'xl/' + target);
+  const ws = sheet.getNamespace();
+  const rows = new Map();
+  for (const line of sheet.getChild('sheetData',ws)?.getChildren('row',ws) || []) {
+    const cells = new Map();
+    for (const cell of line.getChildren('c',ws)) {
+      const col = cell.getAttribute('r')?.getValue().match(/^[A-Z]+/)?.[0];
+      const type = cell.getAttribute('t')?.getValue();
+      const raw = cell.getChild('v',ws)?.getText();
+      if (!col || type === 'e') continue;
+      if (type === 'inlineStr') cells.set(col,xlsxText_(cell.getChild('is',ws)));
+      else if (type === 's') cells.set(col,strings[Number(raw)] || '');
+      else if (type === 'str' || type === 'd') cells.set(col,raw || '');
+      else if ((!type || type === 'n') && raw !== undefined && Number.isFinite(Number(raw))) cells.set(col,Number(raw));
+    }
+    if (cells.size) rows.set(Number(line.getAttribute('r')?.getValue()),cells);
+  }
+  return rows;
+}
+
+function xlsxText_(element) {
+  if (!element) return '';
+  if (element.getName() === 't') return element.getText();
+  return element.getChildren().map(xlsxText_).join('');
+}
+
+function monthRows_(rows, month) {
+  if (typeof month !== 'string' || !/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new Error('Choose the workbook month.');
+  const headerDate = rows.get(3)?.get('C');
+  const workbookDate = typeof headerDate === 'number' ? iso_(Math.floor(headerDate)-25569) : String(headerDate || '');
+  if (!workbookDate.startsWith(month)) throw new Error('The selected month does not match the date in Full Stock, cell C3.');
+  if (!/balance/i.test(String(rows.get(4)?.get('BB') || '')) || !/^unit$/i.test(String(rows.get(5)?.get('D') || '').trim())) {
+    throw new Error('The Full Stock columns do not match the monthly template.');
+  }
+  const [year, m] = month.split('-').map(Number);
+  const last = new Date(Date.UTC(year,m,0)).getUTCDate();
+  const cols = [...(rows.get(5) || [])].filter(([col,day]) =>
+    /^(?:[V-Z]|A[A-Z])$/.test(col) && Number.isInteger(day) && day >= 1 && day <= last);
+  const items = [];
+  let missing = 0;
+  for (const [line, cells] of rows) {
+    if (line < 6) continue;
+    const name = cells.get('C');
+    const unit = cells.get('D');
+    if (typeof name !== 'string' || !name.trim() || typeof unit !== 'string' || !unit.trim()) continue;
+    const balance = number_(cells.get('BB'));
+    if (balance === null) missing++;
+    items.push({name:name.trim(),unit:unit.trim(),balance,line,
+      days:cols.flatMap(([col,day]) => {
+        const value = cells.get(col);
+        return typeof value === 'number' && value >= 0 ? [[month + '-' + String(day).padStart(2,'0'),value]] : [];
+      })});
+  }
+  if (!items.length) throw new Error('No stock items found.');
+  return {items,missing,closing:month + '-' + String(last).padStart(2,'0')};
+}
+
+function webImportMonth(input) {
+  ownerOnly_();
+  const factory = String(input.factory || '').trim();
+  if (!factory || factory.length > 120) throw new Error('Enter the factory or warehouse name.');
+  const incoming = monthRows_(xlsxStock_(input.file),input.month);
+  const db = webDb_();
+  return lockedWeb_(() => {
+    const model = models_(db);
+    const daily = db.getSheetByName('Daily Use');
+    const closing = day_(incoming.closing,model.zone);
+    if (closing > model.today) throw new Error('Choose a completed stock month.');
+    const stockRows = table_(model.stock,1,13);
+    const archiveHeaders = ['Month end','Factory','Item code','Item','Unit','Imported balance'];
+    if (model.stock.getMaxColumns() < 32) model.stock.insertColumnsAfter(model.stock.getMaxColumns(),32-model.stock.getMaxColumns());
+    header_(model.stock,27,archiveHeaders);
+    const archived = new Map(table_(model.stock,27,6).filter(row => row[0] && row[1] && row[2])
+      .map(row => [JSON.stringify([day_(row[0],model.zone),key_(row[1],row[2])]),row[5]]));
+    const archiveRows = [];
+    const usageRows = table_(daily,1,7);
+    const sameFactory = value => key_(value,'') === key_(factory,'');
+    const itemKey = (name,unit) => key_(String(name).replace(/\s+/g,' '),unit);
+    const existing = new Map();
+    for (const [index,row] of stockRows.entries()) {
+      if (!sameFactory(row[0]) || !row[1]) continue;
+      const key = itemKey(row[2],row[3]);
+      existing.set(key, existing.has(key) ? null : {row,index});
+    }
+    const frequency = new Map();
+    for (const item of incoming.items) {
+      const key = itemKey(item.name,item.unit);
+      frequency.set(key,(frequency.get(key) || 0)+1);
+    }
+    const priorUsage = index_(usageRows);
+    const nextStock = [];
+    const nextUsage = [];
+    const updates = [];
+    let conflicts = 0;
+    let older = 0;
+    for (const entry of incoming.items) {
+      const key = itemKey(entry.name,entry.unit);
+      if (frequency.get(key) > 1 || (existing.has(key) && !existing.get(key))) {
+        conflicts++;
+        continue;
+      }
+      const old = existing.get(key);
+      const id = old ? old.row[1] : 'IMP-' + Utilities.getUuid().slice(0,12);
+      const location = old?.row[0] || factory;
+      if (entry.balance !== null) {
+        const archiveKey = JSON.stringify([closing,key_(location,id)]);
+        if (!archived.has(archiveKey)) {
+          archiveRows.push([incoming.closing,literal_(location),literal_(id),literal_(entry.name),literal_(entry.unit),entry.balance]);
+        } else if (number_(archived.get(archiveKey)) !== entry.balance) {
+          conflicts++;
+        }
+      }
+      if (!old) {
+        nextStock.push([literal_(location),id,literal_(entry.name),literal_(entry.unit),entry.balance === null ? '' : incoming.closing,
+          entry.balance ?? '','No',3,3,1,'','','No']);
+      } else if (entry.balance !== null) {
+        const oldDate = day_(old.row[4],model.zone);
+        if (oldDate !== null && oldDate > closing) older++;
+        else if (oldDate === closing && number_(old.row[5]) !== entry.balance) conflicts++;
+        else if (oldDate === null || oldDate < closing) updates.push({index:old.index,balance:entry.balance});
+      }
+      const logged = new Map();
+      for (const line of priorUsage.get(key_(location,id)) || []) {
+        const date = day_(line[0],model.zone);
+        if (date !== null) logged.set(date,(logged.get(date)||0)+(number_(line[3]) ?? 0));
+      }
+      for (const [day, amount] of entry.days) {
+        const date = day_(day,model.zone);
+        if (!logged.has(date)) nextUsage.push([day,literal_(location),literal_(id),amount,'','Monthly Excel','']);
+        else if (pretty_(logged.get(date)) !== pretty_(amount)) conflicts++;
+      }
+    }
+    webAppend_(model.stock,13,nextStock);
+    for (const update of updates) {
+      model.stock.getRange(update.index+2,5,1,2).setValues([[incoming.closing,update.balance]]);
+      model.stock.getRange(update.index+2,13).setValue('No');
+    }
+    webAppend_(daily,7,nextUsage);
+    webAppend_(model.stock,6,archiveRows,27);
+    return {items:nextStock.length, updated:updates.length, usage:nextUsage.length, conflicts, older, missing:incoming.missing};
+  });
+}
+
+function webAppend_(sheet,width,rows,column = 1) {
+  if (!rows.length) return;
+  const start = nextRow_(table_(sheet,column,width),sheet);
+  const extra = start + rows.length - 1 - sheet.getMaxRows();
+  if (extra > 0) sheet.insertRowsAfter(sheet.getMaxRows(),extra);
+  sheet.getRange(start,column,rows.length,width).setValues(rows);
 }

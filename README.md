@@ -31,3 +31,9 @@ In the bound project, add an HTML file named **Index** and paste `Index.html`. R
 The admin sees **Full Stock Record**, **Daily Use** and **Estimated Monthly Use**. On **Full Stock Record** use **Staff access** to issue an individual access code for the selected factory. Send it privately and revoke it when a worker no longer needs access. Staff only see their factory’s items and the usage form. No stock or purchasing values are sent to their browser.
 
 Admins can record dated balances, place orders and receive full shipments online. Record partial deliveries as separate shipment rows in the Sheet. **Estimated Monthly Use** lets admins update worker counts and usage estimates. Forecasts shown online are recalculated on load; use the Sheet menu to refresh its output tab after web entry.
+
+## Current-stock view and monthly workbook import
+
+The current web template opens directly to **Full Stock** for the authenticated spreadsheet owner. It has **Full Stock** and **Daily Use** tabs and does not display forecasts or worker counts. Use **Only myself** for this deployment; there is no separate app sign-in screen.
+
+Select **Full Stock → Import monthly Excel**, choose the .xlsx workbook, select its stock month, and enter the factory or warehouse. Use the original workbook layout with a **Full Stock** tab, the month in C3, the real closing balance in BB and the daily quantities below the day headings. Matching saved entries and newer stock counts are retained. Different same-day quantities, same-month balances and ambiguous item matches are flagged. Import more than one factory as separate files using the corresponding factory name. The source file is processed in memory; its data stays in the private Sheet. Imported month-end balances are also retained in an archive block in **Full Stock Record**, columns AA:AF. Historical movement is not deducted again from the imported month-end balance.

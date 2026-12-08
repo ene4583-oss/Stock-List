@@ -64,3 +64,27 @@ test('web access only returns item names to staff in their assigned factory', ()
   properties.delete('STAFF_hash');
   assert.throws(() => context.webView('a'.repeat(64)), /access code/);
 });
+
+test('monthly Excel conversion checks month, keeps real balance and accepts day 31', () => {
+  const rows = new Map([
+    [3,new Map([['C',46327]])],
+    [4,new Map([['BB','Balance']])],
+    [5,new Map([['D','Unit'],['V',1],['AZ',31]])],
+    [6,new Map([['C','Tissue'],['D','roll'],['BB',24],['V',0],['AZ',5]])]
+  ]);
+  rows.get(3).set('C',day('2026-10-01') + 25569);
+  const result = model.monthRows_(rows,'2026-10');
+  assert.equal(result.closing,'2026-10-31');
+  assert.equal(result.items[0].balance,24);
+  assert.deepEqual(JSON.parse(JSON.stringify(result.items[0].days)),[['2026-10-01',0],['2026-10-31',5]]);
+  assert.throws(() => model.monthRows_(rows,'2026-11'),/does not match/);
+});
+
+test('current-stock balance uses movements and ignores all forecasting assumptions', () => {
+  const usage = [['2026-11-30','Factory A','T1',40,100],['2026-12-01','Factory A','T1',3,0]];
+  const orders = [
+    [null,'Factory A','T1',10,'2026-12-02',10,'2026-12-02',false],
+    [null,'Factory A','T1',50,'2026-12-15',0,'',false]
+  ];
+  assert.equal(model.actualBalance_(item,usage,orders,today,'Asia/Kuala_Lumpur'),47);
+});
