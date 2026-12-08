@@ -37,3 +37,9 @@ Admins can record dated balances, place orders and receive full shipments online
 The current web template opens directly to **Full Stock** for the authenticated spreadsheet owner. It has **Full Stock** and **Daily Use** tabs and does not display forecasts or worker counts. Use **Only myself** for this deployment; there is no separate app sign-in screen.
 
 Select **Full Stock → Import monthly Excel**, choose the .xlsx workbook, select its stock month, and enter the factory or warehouse. Use the original workbook layout with a **Full Stock** tab, the month in C3, the real closing balance in BB and the daily quantities below the day headings. Matching saved entries and newer stock counts are retained. Different same-day quantities, same-month balances and ambiguous item matches are flagged. Import more than one factory as separate files using the corresponding factory name. The source file is processed in memory; its data stays in the private Sheet. Imported month-end balances are also retained in an archive block in **Full Stock Record**, columns AA:AF. Historical movement is not deducted again from the imported month-end balance.
+
+### Test counts and stock alerts
+
+Use **Full Stock → Confirm all for test** to mark valid balances with **Test count** without changing quantities or count dates. Existing live confirmations are preserved. For a live count, use **Confirm stock count**. Imported newer month-end counts require confirmation again.
+
+Stock alerts appear on Full Stock and use recorded usage and dated incoming orders. Confirmed or test items at zero stock are flagged immediately. Timing-based alerts use at least seven recorded days in the past 35 days. Alerts stay on the page and do not send email or Telegram messages. The small catalogue images are illustrations for common product types; the remaining items use an icon.

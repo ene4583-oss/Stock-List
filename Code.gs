@@ -447,9 +447,14 @@ function webCurrent() {
   return {
     items:model.items.map(row => {
       const id = key_(row[0],row[1]);
+      const history = usage.get(id) || [];
+      const supply = orders.get(id) || [];
+      const balance = actualBalance_(row,history,supply,model.today,model.zone);
+      const test = row[12] === 'Test';
+      const confirmed = yes_(row[12]);
       return {factory:String(row[0]),code:String(row[1]),name:String(row[2]),unit:String(row[3]),
-        balance:actualBalance_(row,usage.get(id) || [],orders.get(id) || [],model.today,model.zone),
-        asOf:iso_(day_(row[4],model.zone)), confirmed:yes_(row[12])};
+        balance,asOf:iso_(day_(row[4],model.zone)),confirmed,test,
+        alert:confirmed || test ? stockAlert_(balance,history,supply,model.today,model.zone,row[7],row[8]) : null};
     }),
     orders:model.orders.flatMap((row,index) => {
       const remaining = (number_(row[2]) ?? 0) - (number_(row[4]) ?? 0);
@@ -457,6 +462,74 @@ function webCurrent() {
         ? [{row:index+2,factory:String(row[0]),code:String(row[1]),remaining,due:iso_(day_(row[3],model.zone))}] : [];
     })
   };
+}
+
+function stockAlert_(balance, usage, orders, today, zone, leadValue, safetyValue) {
+  if (balance === null || balance < 0) return null;
+  if (balance === 0) return {level:'urgent',label:'Out of stock',date:iso_(today)};
+  const days = new Map();
+  for (const line of usage) {
+    const date = day_(line[0],zone);
+    const used = number_(line[3]);
+    if (date !== null && date >= today-35 && date < today && used !== null) {
+      days.set(date,(days.get(date) || 0) + used);
+    }
+  }
+  if (days.size < 7) return null;
+  const daily = [...days.values()].reduce((sum,value) => sum + value,0) / days.size;
+  if (!(daily > 0)) return null;
+  const arrivals = new Map();
+  let needsDate = false;
+  for (const line of orders) {
+    const remaining = (number_(line[3]) ?? 0) - (number_(line[5]) ?? 0);
+    if (remaining <= 0 || yes_(line[7])) continue;
+    const date = day_(line[4],zone);
+    if (date === null || date <= today) {
+      needsDate = true;
+      continue;
+    }
+    arrivals.set(date,(arrivals.get(date) || 0) + remaining);
+  }
+  const lead = Math.min(365,Math.ceil(number_(leadValue) ?? 3));
+  const safety = Math.min(365,Math.ceil(number_(safetyValue) ?? 3));
+  const plan = project_(today,balance,daily,arrivals,lead,safety,lead+30,1);
+  const earliestArrival = Math.min(...arrivals.keys());
+  if (plan.short !== null && (plan.short <= today + lead ||
+      (Number.isFinite(earliestArrival) && plan.short < earliestArrival))) {
+    return {level:'urgent',label:Number.isFinite(earliestArrival) ? 'May run out before delivery' : 'May run out before restock',date:iso_(plan.short)};
+  }
+  if (plan.need !== null && plan.need <= today+lead) {
+    return {level:'warn',label:'Order now',date:iso_(plan.need)};
+  }
+  if (needsDate) return {level:'warn',label:'Check incoming order date',date:''};
+  return null;
+}
+
+function webConfirmTest() {
+  ownerOnly_();
+  return lockedWeb_(() => {
+    const db = webDb_();
+    const model = models_(db);
+    const stock = model.stock;
+    const rows = table_(stock,1,13);
+    const usage = index_(table_(db.getSheetByName('Daily Use'),1,5));
+    const orders = index_(model.orders.map(row => [null,...row]));
+    let ready = 0;
+    let skipped = 0;
+    const values = rows.map(row => {
+      if (!row[0] || !row[1] || !row[2] || yes_(row[12])) return [row[12]];
+      const id = key_(row[0],row[1]);
+      const count = actualBalance_(row,usage.get(id) || [],orders.get(id) || [],model.today,model.zone);
+      if (count === null || count < 0) {
+        skipped++;
+        return [row[12]];
+      }
+      ready++;
+      return ['Test'];
+    });
+    if (values.length) stock.getRange(2,13,values.length,1).setValues(values);
+    return {ready,skipped};
+  });
 }
 
 function xlsxXml_(file, path) {

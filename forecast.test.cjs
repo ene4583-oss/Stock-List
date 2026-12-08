@@ -88,3 +88,34 @@ test('current-stock balance uses movements and ignores all forecasting assumptio
   ];
   assert.equal(model.actualBalance_(item,usage,orders,today,'Asia/Kuala_Lumpur'),47);
 });
+
+test('stock alerts use actual recorded days and warn before a late delivery', () => {
+  const usage = Array.from({length:7},(_,index) => [
+    model.iso_(today-index-1),'Factory A','T1',10,400
+  ]);
+  const arrivals = [[null,'Factory A','T1',50,model.iso_(today+5),0,'',false]];
+  const alert = model.stockAlert_(30,usage,arrivals,today,'Asia/Kuala_Lumpur',3,3);
+  assert.equal(alert.level,'urgent');
+  assert.equal(alert.date,model.iso_(today+4));
+  assert.equal(model.stockAlert_(100,usage,arrivals,today,'Asia/Kuala_Lumpur',3,3),null);
+  assert.equal(model.stockAlert_(0,[],[],today,'Asia/Kuala_Lumpur',3,3).label,'Out of stock');
+  assert.equal(model.stockAlert_(30,usage.slice(0,6),[],today,'Asia/Kuala_Lumpur',3,3),null);
+});
+
+test('bulk test confirmation changes only the marker and skips missing balances', () => {
+  const context = vm.createContext({SpreadsheetApp:{flush(){}}});
+  vm.runInContext(readFileSync('Code.gs','utf8'),context);
+  const rows = [[...item.slice(0,12),'No'],[...item.slice(0,12),'Yes'],
+    [...item.slice(0,5),'',...item.slice(6,12),'No']];
+  const writes = [];
+  const stock = {getRange(...range){return {setValues(values){writes.push([range,values]);}}}};
+  const daily = {};
+  context.ownerOnly_ = () => {};
+  context.lockedWeb_ = action => action();
+  context.webDb_ = () => ({getSheetByName:() => daily});
+  context.models_ = () => ({stock,orders:[],today,zone:'Asia/Kuala_Lumpur'});
+  context.table_ = sheet => sheet === stock ? rows : [];
+  const result = context.webConfirmTest();
+  assert.deepEqual(JSON.parse(JSON.stringify(result)),{ready:1,skipped:1});
+  assert.deepEqual(JSON.parse(JSON.stringify(writes)),[[[2,13,3,1],[['Test'],['Yes'],['No']]]]);
+});
