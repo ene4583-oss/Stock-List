@@ -4,43 +4,59 @@
 <meta charset="utf-8">
 <base target="_top">
 <style>
-:root{font:17px/1.45 system-ui,sans-serif;color:#152b3a;background:#eef5f5;--ink:#143a3b;--accent:#08705b;--line:#d4e1e2;--muted:#3f5761}
-*{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}
-header{background:var(--ink);color:white}header>div,main{max-width:56rem;width:calc(100% - 2rem);margin:auto}
-header>div{min-height:70px;display:flex;align-items:center;justify-content:space-between;gap:1rem}
-.brand{display:flex;align-items:center;gap:.6rem;font-weight:750;font-size:1.2rem}
-.mark{display:grid;place-items:center;width:40px;height:40px;background:#cceee1;color:var(--ink);border-radius:11px}
-svg{width:22px;height:22px;flex:none}main{padding:1.1rem 0 5rem}
-h1,h2,p{margin:0 0 .65rem}h1{font-size:clamp(1.75rem,5vw,2.35rem);line-height:1.15}
-h2{font-size:1.06rem}.muted,small{color:var(--muted);font-size:.94rem}small{display:block}
-button,input,select{min-height:52px;font:inherit;color:inherit;border:1px solid #a0babb;border-radius:12px;background:white;padding:.65rem .8rem}
+:root{font:17px/1.5 system-ui,sans-serif;color:#232834;background:#f5f3ed;--ink:#252b38;--accent:#254bc1;--line:#dddcd5;--muted:#555d6b;--paper:#fffefa}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}
+header{background:var(--paper);border-bottom:1px solid var(--line)}
+header>div{max-width:78rem;width:calc(100% - 3rem);margin:auto;min-height:74px;display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.brand{display:flex;align-items:center;gap:.7rem;font-weight:760;font-size:1.18rem;letter-spacing:-.015em}
+.mark{display:grid;place-items:center;width:42px;height:42px;background:#e7ebff;color:var(--accent);border-radius:12px}
+svg{width:22px;height:22px;flex:none}main{max-width:78rem;width:calc(100% - 3rem);margin:auto;padding:2rem 0 4rem}
+main.signed-in{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:1.35rem;align-items:start}
+.workspace{min-width:0}
+h1,h2,p{margin:0 0 .65rem}h1{font-size:clamp(1.75rem,5vw,2.55rem);line-height:1.13;letter-spacing:-.042em}
+h2{font-size:1.08rem;line-height:1.3}.muted,small{color:var(--muted);font-size:.92rem}small{display:block}
+button,input,select{min-height:52px;font:inherit;color:inherit;border:1px solid #aaaebb;border-radius:10px;background:white;padding:.55rem .75rem}
 button{cursor:pointer;font-weight:650}button:disabled{opacity:.55;cursor:default}
-:focus-visible{outline:3px solid #167c67;outline-offset:2px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .primary{color:white;background:var(--accent);border-color:var(--accent)}.full{width:100%}
-nav{display:flex;gap:.5rem;margin-bottom:1rem}nav:empty{display:none}
-nav button{display:flex;flex:1;min-width:0;align-items:center;justify-content:center;gap:.45rem}
-nav [aria-current=page]{color:#064d40;background:#cdeade;border-color:#70a99b}
-.card,.row{background:white;border:1px solid var(--line);border-radius:16px;padding:1rem;margin-bottom:.65rem}
-.login{max-width:28rem;margin:1.5rem auto;padding:1.3rem}.login button{margin-top:.6rem}
-label{display:grid;gap:.25rem;margin:.4rem 0 .75rem;font-weight:600}label input,label select{width:100%;min-width:0}
-.grid,.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.55rem}
-.tools{margin:.75rem 0}.tools button{min-height:52px}
-.row{display:flex;justify-content:space-between;align-items:center;gap:.65rem;overflow-wrap:anywhere}
-.amount{text-align:right;flex:none}.amount strong{display:block;font-size:1.35rem}
-.tag{display:inline-block;border-radius:8px;padding:.2rem .5rem;margin:.25rem 0;background:#e3f4ea;color:#14523f;font-weight:700;font-size:.9rem}
-.tag.alert{background:#ffe4e1;color:#8c2220}.tag.warn{background:#fff0ce;color:#704300}
-.notice{padding:.8rem;border-radius:12px;background:#ddf2e9;color:#134a39}.notice:empty{display:none}.notice.error{background:#ffe4e1;color:#8c2220}
-.quantity{display:grid;grid-template-columns:55px 1fr 55px;gap:.55rem}.quantity button{font-size:1.35rem;background:#e3f3ec;color:var(--accent)}.quantity input{text-align:center;font-weight:750}
-dialog{border:1px solid var(--line);border-radius:17px;padding:1.15rem;color:inherit;width:min(31rem,calc(100% - 2rem));max-height:90vh}
-dialog::backdrop{background:#14323488}.actions{display:flex;gap:.55rem;flex-wrap:wrap;margin:.75rem 0 0}
+nav{display:grid;gap:.35rem;position:sticky;top:1rem;background:var(--paper);border:1px solid var(--line);padding:.5rem;border-radius:14px}
+nav:empty{display:none}nav button{display:flex;align-items:center;text-align:left;gap:.55rem;min-width:0;border:0;background:transparent;color:var(--muted);font-size:.94rem}
+nav [aria-current=page]{color:#1e39a1;background:#e8edff}
+.card,.records{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:1rem;margin-bottom:.8rem}
+.login{max-width:30rem;margin:2.5rem auto;padding:clamp(1rem,5vw,2rem)}.login button{margin-top:.6rem}
+label{display:grid;gap:.3rem;margin:.4rem 0 .8rem;font-weight:650}label input,label select{width:100%;min-width:0}
+.grid,.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.55rem}
+.tools{margin:.7rem 0 1rem}.tools button{min-height:52px;background:var(--paper)}
+.section-heading{background:#272f49;color:#fff;border-radius:16px;padding:clamp(1.05rem,4vw,1.6rem);margin-bottom:1rem}
+.section-heading p{margin-bottom:0;color:#e2e7ff}.section-heading h1{margin-bottom:.35rem}
+.row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.95rem .15rem;overflow-wrap:anywhere}
+.row + .row{border-top:1px solid var(--line)}.row h2{margin:0 0 .2rem}
+.item-line{display:flex;align-items:flex-start;gap:.7rem;min-width:0}
+.item-icon{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:9px;background:#eceeff;color:#2946a4}
+.amount{text-align:right;flex:none;max-width:47%}.amount strong{display:block;font-size:1.45rem;line-height:1.15}
+.order-amount strong{color:#2146b5}
+.tag{display:inline-block;border-radius:7px;padding:.15rem .5rem;margin:.25rem 0;background:#dcefe5;color:#194d3b;font-weight:700;font-size:.84rem}
+.tag.alert{background:#ffe1dc;color:#8a2425}.tag.warn{background:#ffedce;color:#684112}
+.notice{padding:.8rem;border-radius:10px;background:#ddf2e9;color:#134a39}.notice:empty{display:none}.notice.error{background:#ffe4e1;color:#8c2220}
+.quantity{display:grid;grid-template-columns:58px 1fr 58px;gap:.55rem}.quantity button{font-size:1.35rem;background:#e7ebff;color:var(--accent)}.quantity input{text-align:center;font-weight:750}
+.use-form{max-width:35rem}
+dialog{border:1px solid var(--line);border-radius:16px;padding:1.2rem;color:inherit;width:min(32rem,calc(100% - 2rem));max-height:90vh}
+dialog::backdrop{background:#25263888}.actions{display:flex;gap:.55rem;flex-wrap:wrap;margin:.75rem 0 0}
 #codeOutput{overflow-wrap:anywhere;user-select:all;font-family:monospace}
-@media(max-width:540px){nav button{flex-direction:column;font-size:.87rem;padding:.4rem;min-height:64px}.row{padding:.75rem}.amount strong{font-size:1.15rem}}
+@media(max-width:760px){
+  header>div,main{width:calc(100% - 1.5rem)}header>div{min-height:64px}
+  main,main.signed-in{display:block;padding-top:1rem;padding-bottom:6rem}
+  nav{position:fixed;z-index:2;inset:auto 0 0;display:flex;gap:.2rem;border-radius:0;padding:.3rem .4rem max(.35rem,env(safe-area-inset-bottom))}
+  nav button{flex:1;flex-direction:column;justify-content:center;text-align:center;font-size:.83rem;padding:.3rem;min-height:61px}
+  .item-icon{width:36px;height:36px}.item-icon svg{width:18px;height:18px}.amount strong{font-size:1.2rem}
+}
 </style>
 </head>
 <body>
 <header><div><span class="brand"><span class="mark" id="mark"></span>Stock Planner</span><button id="logout" hidden>Sign out</button></div></header>
-<main>
+<main id="layout">
   <nav id="nav" aria-label="Main"></nav>
+  <div class="workspace">
   <p id="message" class="notice" role="status"></p>
   <section class="card login" id="signin">
     <h1>Sign in</h1>
@@ -51,6 +67,7 @@ dialog::backdrop{background:#14323488}.actions{display:flex;gap:.55rem;flex-wrap
     <button class="full" id="adminLogin">Admin sign in</button>
   </section>
   <section id="screen"></section>
+  </div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -117,6 +134,7 @@ async function login(code) {
     view = next;
     factory = factories()[0] || '';
     selected = view.admin ? 'Full Stock Record' : 'Daily Use';
+    $('layout').classList.add('signed-in');
     $('signin').hidden = true;
     $('logout').hidden = false;
     $('accessCode').value = '';
@@ -132,6 +150,7 @@ $('workerForm').onsubmit = event => {event.preventDefault();login($('accessCode'
 $('adminLogin').onclick = () => login('');
 $('logout').onclick = () => {
   view = undefined; access = ''; pendingUse = undefined;
+  $('layout').classList.remove('signed-in');
   $('nav').replaceChildren(); screen.replaceChildren();
   $('signin').hidden = false; $('logout').hidden = true;
   notice('');
@@ -144,7 +163,12 @@ function draw() {
     if (selected === title) entry.setAttribute('aria-current','page');
     return entry;
   }));
-  screen.replaceChildren(node('h1',selected));
+  const heading = node('div','','section-heading');
+  const descriptions = {'Full Stock Record':'See what is on hand.',
+    'Daily Use':'Choose an item and enter the amount used.',
+    'Estimated Monthly Use':'See what to buy before stock runs out.'};
+  heading.append(node('h1',selected),node('p',descriptions[selected]));
+  screen.replaceChildren(heading);
   if (!factory) {
     screen.append(node('p','No factory items have been set up yet.','muted'));
     return;
@@ -159,7 +183,7 @@ function draw() {
   else records(selected === 'Estimated Monthly Use');
 }
 function dailyUse() {
-  const form = node('form','','card');
+  const form = node('form','','card use-form');
   const item = select(visibleItems().map(row => [row.code,row.name + ' · ' + row.unit]));
   const quantity = node('input');
   quantity.type = 'number'; quantity.min = '0.000001'; quantity.step = 'any'; quantity.required = true;
@@ -203,10 +227,11 @@ function records(plan) {
   const search = node('input');
   search.type = 'search'; search.placeholder = 'Search items'; search.setAttribute('aria-label','Search items');
   search.className = 'full';
-  const list = node('div');
+  const list = node('div','','records');
   const statusFilter = select([['all','All items'],['attention','Needs attention']]);
   statusFilter.setAttribute('aria-label','Filter purchase status');
   const filters = node('div','','grid'); filters.append(search); if (plan) filters.append(statusFilter);
+  filters.style.marginBottom = '.8rem';
   screen.append(filters,list);
   function paint() {
     const term = search.value.toLowerCase().trim();
@@ -228,7 +253,11 @@ function priority(status) {
 function resultRow(row,plan) {
   const item = node('article','','row');
   const content = node('div');
-  const amount = node('div','','amount');
+  const amount = node('div','','amount' + (plan ? ' order-amount' : ''));
+  const line = node('div','','item-line');
+  const mark = node('span','','item-icon');
+  mark.append(icon(plan ? 'plan' : 'stock'));
+  line.append(mark,content);
   content.append(node('h2',row[2]));
   if (plan) {
     const status = row[12];
@@ -236,14 +265,14 @@ function resultRow(row,plan) {
     if (row[9]) content.append(node('small','Stock may run out: ' + row[9]));
     if (row[11]) content.append(node('small','Need stock by: ' + row[11]));
     if (row[6] !== '') content.append(node('small','30-day estimate: ' + num(row[6]) + ' ' + row[3]));
-    if (row[8] > 0) content.append(node('small','Confirmed incoming: ' + num(row[8]) + ' ' + row[3]));
+    if (row[8] > 0) content.append(node('small','On order: ' + num(row[8]) + ' ' + row[3]));
     amount.append(node('strong',num(row[10])),node('small',row[10] === '' ? 'Check data' : 'Suggested order · ' + row[3]));
   } else {
     content.append(node('small',row[1] + ' · ' + row[3]));
     if (row[12] === 'Verify stock balance') content.append(node('span','Verify balance','tag warn'));
     amount.append(node('strong',num(row[7])),node('small','On hand'));
   }
-  item.append(content,amount);
+  item.append(line,amount);
   return item;
 }
 async function reload() {
