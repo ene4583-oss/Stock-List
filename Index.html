@@ -243,7 +243,8 @@ function records() {
   const test = button('Confirm all for test',() => confirmTest(test));
   tools.append(button('Import monthly Excel',importDialog,'primary'),test,
     button('Confirm stock count',() => stockDialog('balance')),
-    button('Add order',() => stockDialog('order')),button('Receive order',() => stockDialog('receive')));
+    button('Add order',() => stockDialog('order')),button('Receive order',() => stockDialog('receive')),
+    button('Worker count',() => workerDialog(false)),button('Items by worker count',() => workerDialog(true)));
   const search = node('input');
   search.type = 'search'; search.placeholder = 'Search items'; search.setAttribute('aria-label','Search items');
   search.className = 'full';
@@ -281,6 +282,7 @@ function resultRow(row) {
   else if (!row.confirmed) content.append(node('span','Count not confirmed','tag'));
   if (row.alert) content.append(node('span',row.alert.label + (row.alert.date ? ' · ' + row.alert.date : ''),
     'tag ' + row.alert.level));
+  if (row.alert?.basedOnWorkers) content.append(node('small','Adjusted for worker count'));
   amount.append(node('strong',num(row.balance)),node('small','On hand'));
   item.append(line,amount);
   return item;
@@ -338,6 +340,44 @@ function stockDialog(mode) {
       await reload();notice('Saved.');
     } catch (error) {
       feedback.textContent = error.message; feedback.className = 'notice error';
+    } finally {save.disabled = false;}
+  };
+}
+function workerDialog(forItem) {
+  const panel = modal(forItem ? 'Items by worker count' : 'Worker count');
+  const form = node('form');
+  const items = visibleItems();
+  const config = view.workerCounts.find(row => row.factory === factory) || {};
+  const item = select(items.map(row => [row.code,row.name]));
+  const mode = select([['yes','Adjust for worker count'],['no','Use actual factory usage']]);
+  item.onchange = () => {mode.value = items.find(row => row.code === item.value)?.workerBased ? 'yes' : 'no';};
+  item.onchange();
+  const current = node('input');
+  const previous = node('input');
+  for (const input of [current,previous]) {input.type = 'number';input.step = '1';}
+  current.min = '0'; current.required = true; current.value = config.current ?? '';
+  previous.min = '1'; previous.value = config.historical ?? '';
+  if (forItem) form.append(field('Item',item),field('Stock alerts',mode));
+  else form.append(field('Workers now',current),field('Workers during past records (optional)',previous),
+    node('p','Only enter the past count if it accurately represents older usage rows with no worker count.','muted'));
+  const save = node('button','Save','primary');
+  const status = node('p','','notice');
+  status.setAttribute('role','status');
+  const actions = node('div','','actions');
+  actions.append(save,button('Close',() => panel.close()));
+  form.append(status,actions);panel.append(form);panel.showModal();
+  form.onsubmit = async event => {
+    event.preventDefault();
+    save.disabled = true;
+    try {
+      await rpc('webStock',forItem ? {mode:'worker-item',factory,code:item.value,enabled:mode.value === 'yes'} :
+        {mode:'workers',factory,quantity:current.valueAsNumber,historical:previous.value});
+      panel.close();
+      await reload();
+      notice('Saved.');
+    } catch(error) {
+      status.className = 'notice error';
+      status.textContent = error.message;
     } finally {save.disabled = false;}
   };
 }

@@ -43,3 +43,7 @@ Select **Full Stock → Import monthly Excel**, choose the .xlsx workbook, selec
 Use **Full Stock → Confirm all for test** to mark valid balances with **Test count** without changing quantities or count dates. Existing live confirmations are preserved. For a live count, use **Confirm stock count**. Imported newer month-end counts require confirmation again.
 
 Stock alerts appear on Full Stock and use recorded usage and dated incoming orders. Confirmed or test items at zero stock are flagged immediately. Timing-based alerts use at least seven recorded days in the past 35 days. Alerts stay on the page and do not send email or Telegram messages. The small catalogue images are illustrations for common product types; the remaining items use an icon.
+
+### Alerts that follow headcount
+
+Use **Worker count** to record current workers for the selected factory. If earlier usage rows lack headcount, optionally set the factory count that accurately represents those past rows. Use **Items by worker count** to opt items in or out. With at least seven recent usage days that have usable headcount, the alert rate is total use divided by worker-days, multiplied by current workers. If headcount data is missing or the item is opted out, alerts use actual daily factory usage. The current stock screen stays separate from the monthly forecast.

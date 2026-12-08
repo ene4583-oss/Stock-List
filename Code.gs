@@ -21,9 +21,10 @@ function setupStock() {
     header_(sheet, 1, headers);
   }
   const stock = db.getSheetByName('Full Stock Record');
-  if (stock.getMaxColumns() < 25) stock.insertColumnsAfter(stock.getMaxColumns(), 25 - stock.getMaxColumns());
+  if (stock.getMaxColumns() < 26) stock.insertColumnsAfter(stock.getMaxColumns(), 26 - stock.getMaxColumns());
   header_(stock, 16, ORDER_HEADERS);
   header_(stock, 24, WORKER_HEADERS);
+  header_(stock, 26, ['Workers for past records']);
   stock.getRange('E2:E').setNumberFormat('yyyy-mm-dd');
   stock.getRange('S2:S').setNumberFormat('yyyy-mm-dd');
   stock.getRange('U2:U').setNumberFormat('yyyy-mm-dd');
@@ -283,7 +284,7 @@ function models_(db) {
   const stock = db.getSheetByName('Full Stock Record');
   const zone = db.getSpreadsheetTimeZone();
   return {items:table_(stock,1,13).filter(row => row[0] && row[1] && row[2]),
-    orders:table_(stock,16,7), counts:table_(stock,24,2), stock,
+    orders:table_(stock,16,7), counts:table_(stock,24,stock.getMaxColumns() >= 26 ? 3 : 2), stock,
     zone, today:day_(new Date(),zone)};
 }
 
@@ -378,11 +379,23 @@ function webStock(input) {
         throw new Error('Choose a factory and enter a whole worker count.');
       }
       const index = model.counts.findIndex(row => key_(row[0],'') === key_(input.factory,''));
+      const historical = input.historical === undefined ? model.counts[index]?.[2] ?? '' : input.historical;
+      const previous = number_(historical);
+      if (historical !== '' && (!Number.isInteger(previous) || previous < 1)) {
+        throw new Error('Enter a whole past worker count, or leave it blank.');
+      }
       const row = index < 0 ? nextRow_(model.counts,model.stock) : index+2;
-      model.stock.getRange(row,24,1,2).setValues([[literal_(input.factory),count]]);
+      if (model.stock.getMaxColumns() < 26) model.stock.insertColumnsAfter(model.stock.getMaxColumns(), 26 - model.stock.getMaxColumns());
+      header_(model.stock,26,['Workers for past records']);
+      model.stock.getRange(row,24,1,3).setValues([[literal_(input.factory),count,previous ?? '']]);
       return true;
     }
     if (!item) throw new Error('Choose a factory and item.');
+    if (input.mode === 'worker-item') {
+      const index = table_(model.stock,1,13).findIndex(row => key_(row[0],row[1]) === key_(item[0],item[1]));
+      model.stock.getRange(index+2,7).setValue(input.enabled === true ? 'Yes' : 'No');
+      return true;
+    }
     if (input.mode === 'estimate') {
       const monthly = number_(input.quantity);
       const workers = number_(input.baselineWorkers);
@@ -444,7 +457,10 @@ function webCurrent() {
   const model = models_(db);
   const usage = index_(table_(db.getSheetByName('Daily Use'),1,5));
   const orders = index_(model.orders.map(row => [null,...row]));
+  const counts = new Map(model.counts.filter(row => row[0]).map(row => [key_(row[0],''),row]));
   return {
+    workerCounts:model.counts.filter(row => row[0]).map(row => ({factory:String(row[0]),
+      current:number_(row[1]), historical:number_(row[2])})),
     items:model.items.map(row => {
       const id = key_(row[0],row[1]);
       const history = usage.get(id) || [];
@@ -452,9 +468,13 @@ function webCurrent() {
       const balance = actualBalance_(row,history,supply,model.today,model.zone);
       const test = row[12] === 'Test';
       const confirmed = yes_(row[12]);
+      const workers = counts.get(key_(row[0],'')) || [];
+      const workerBased = yes_(row[6]);
+      const basis = workerBased ? {current:number_(workers[1]),
+        historical:number_(row[10]) ?? number_(workers[2])} : null;
       return {factory:String(row[0]),code:String(row[1]),name:String(row[2]),unit:String(row[3]),
-        balance,asOf:iso_(day_(row[4],model.zone)),confirmed,test,
-        alert:confirmed || test ? stockAlert_(balance,history,supply,model.today,model.zone,row[7],row[8]) : null};
+        balance,asOf:iso_(day_(row[4],model.zone)),confirmed,test,workerBased,
+        alert:confirmed || test ? stockAlert_(balance,history,supply,model.today,model.zone,row[7],row[8],basis) : null};
     }),
     orders:model.orders.flatMap((row,index) => {
       const remaining = (number_(row[2]) ?? 0) - (number_(row[4]) ?? 0);
@@ -464,7 +484,7 @@ function webCurrent() {
   };
 }
 
-function stockAlert_(balance, usage, orders, today, zone, leadValue, safetyValue) {
+function stockAlert_(balance, usage, orders, today, zone, leadValue, safetyValue, workers = null) {
   if (balance === null || balance < 0) return null;
   if (balance === 0) return {level:'urgent',label:'Out of stock',date:iso_(today)};
   const days = new Map();
@@ -472,11 +492,31 @@ function stockAlert_(balance, usage, orders, today, zone, leadValue, safetyValue
     const date = day_(line[0],zone);
     const used = number_(line[3]);
     if (date !== null && date >= today-35 && date < today && used !== null) {
-      days.set(date,(days.get(date) || 0) + used);
+      const entry = days.get(date) || {used:0,people:null,conflict:false};
+      entry.used += used;
+      const count = number_(line[4]);
+      if (count !== null) {
+        if (entry.people !== null && entry.people !== count) entry.conflict = true;
+        entry.people = count;
+      }
+      days.set(date,entry);
     }
   }
   if (days.size < 7) return null;
-  const daily = [...days.values()].reduce((sum,value) => sum + value,0) / days.size;
+  const observed = [...days.values()];
+  let daily = observed.reduce((sum,value) => sum + value.used,0) / days.size;
+  let basedOnWorkers = false;
+  if (workers && Number.isInteger(workers.current)) {
+    const covered = observed.flatMap(entry => {
+      const people = entry.people ?? workers.historical;
+      return !entry.conflict && people > 0 ? [{used:entry.used,people}] : [];
+    });
+    if (covered.length >= 7) {
+      daily = covered.reduce((sum,entry) => sum + entry.used,0) /
+        covered.reduce((sum,entry) => sum + entry.people,0) * workers.current;
+      basedOnWorkers = true;
+    }
+  }
   if (!(daily > 0)) return null;
   const arrivals = new Map();
   let needsDate = false;
@@ -496,10 +536,10 @@ function stockAlert_(balance, usage, orders, today, zone, leadValue, safetyValue
   const earliestArrival = Math.min(...arrivals.keys());
   if (plan.short !== null && (plan.short <= today + lead ||
       (Number.isFinite(earliestArrival) && plan.short < earliestArrival))) {
-    return {level:'urgent',label:Number.isFinite(earliestArrival) ? 'May run out before delivery' : 'May run out before restock',date:iso_(plan.short)};
+    return {level:'urgent',label:Number.isFinite(earliestArrival) ? 'May run out before delivery' : 'May run out before restock',date:iso_(plan.short),basedOnWorkers};
   }
   if (plan.need !== null && plan.need <= today+lead) {
-    return {level:'warn',label:'Order now',date:iso_(plan.need)};
+    return {level:'warn',label:'Order now',date:iso_(plan.need),basedOnWorkers};
   }
   if (needsDate) return {level:'warn',label:'Check incoming order date',date:''};
   return null;

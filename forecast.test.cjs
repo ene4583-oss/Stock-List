@@ -46,7 +46,7 @@ test('web access only returns item names to staff in their assigned factory', ()
   const properties = new Map([['STOCK_DB','sheet'],['STOCK_OWNER','owner@example.test'],
     ['STAFF_hash',JSON.stringify({name:'Worker one',factory:'Factory A'})]]);
   const stockData = [item, ['Factory B','S1','Soap','bottle','2026-11-30',23,false]];
-  const stock = {getLastRow:() => 3, getRange:(_,column) => ({getValues:() => column === 1 ? stockData : []})};
+  const stock = {getMaxColumns:() => 26, getLastRow:() => 3, getRange:(_,column) => ({getValues:() => column === 1 ? stockData : []})};
   const db = {getSpreadsheetTimeZone:() => 'Asia/Kuala_Lumpur', getSheetByName:() => stock};
   const context = vm.createContext({
     PropertiesService:{getScriptProperties:() => ({getProperty:key => properties.get(key)})},
@@ -147,4 +147,19 @@ test('web dispatcher allows known actions and checks ownership before routing', 
   context.ownerOnly_ = () => {};
   assert.equal(context.stockWebV1('webConfirmTest',null),'done');
   assert.throws(() => context.stockWebV1('setupStock',null), /Unknown stock action/);
+});
+
+test('a headcount increase brings the order alert forward for worker-based items', () => {
+  const usage = Array.from({length:7},(_,index) => [
+    model.iso_(today-index-1),'Factory A','T1',8,''
+  ]);
+  const alert = workers => model.stockAlert_(55,usage,[],today,'Asia/Kuala_Lumpur',3,3,workers);
+  assert.equal(alert(null),null);
+  assert.equal(alert({current:40,historical:40}),null);
+  const increased = alert({current:50,historical:40});
+  assert.equal(increased.label,'Order now');
+  assert.equal(increased.basedOnWorkers,true);
+  assert.equal(alert({current:50,historical:null}),null);
+  usage.forEach(row => { row[4] = 40; });
+  assert.equal(alert({current:50,historical:null}).basedOnWorkers,true);
 });
