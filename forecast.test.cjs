@@ -41,3 +41,26 @@ test('recent observed use and daily worker totals replace the November rate', ()
   assert.equal(row[5],25);
   assert.equal(row[13],'Recent use × current workers');
 });
+
+test('web access only returns item names to staff in their assigned factory', () => {
+  const properties = new Map([['STOCK_DB','sheet'],['STOCK_OWNER','owner@example.test'],
+    ['STAFF_hash',JSON.stringify({name:'Worker one',factory:'Factory A'})]]);
+  const stockData = [item, ['Factory B','S1','Soap','bottle','2026-11-30',23,false]];
+  const stock = {getLastRow:() => 3, getRange:(_,column) => ({getValues:() => column === 1 ? stockData : []})};
+  const db = {getSpreadsheetTimeZone:() => 'Asia/Kuala_Lumpur', getSheetByName:() => stock};
+  const context = vm.createContext({
+    PropertiesService:{getScriptProperties:() => ({getProperty:key => properties.get(key)})},
+    Session:{getActiveUser:() => ({getEmail:() => ''}), getEffectiveUser:() => ({getEmail:() => 'owner@example.test'})},
+    SpreadsheetApp:{openById:() => db},
+    Utilities:{DigestAlgorithm:{SHA_256:'sha256'},computeDigest:() => [],base64EncodeWebSafe:() => 'hash',
+      formatDate:() => '2026-12-08'}
+  });
+  vm.runInContext(readFileSync('Code.gs','utf8'),context);
+  assert.throws(() => context.webView(''), /sheet owner/);
+  const login = context.webView('a'.repeat(64));
+  assert.deepEqual(JSON.parse(JSON.stringify(login)),{admin:false,name:'Worker one',
+    items:[{factory:'Factory A',code:'T1',name:'Tissue',unit:'roll'}]});
+  assert.throws(() => context.webStock({mode:'workers'}), /sheet owner/);
+  properties.delete('STAFF_hash');
+  assert.throws(() => context.webView('a'.repeat(64)), /access code/);
+});

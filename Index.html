@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base target="_top">
+<style>
+:root{font:17px/1.45 system-ui,sans-serif;color:#152b3a;background:#eef5f5;--ink:#143a3b;--accent:#08705b;--line:#d4e1e2;--muted:#3f5761}
+*{box-sizing:border-box}body{margin:0}[hidden]{display:none!important}
+header{background:var(--ink);color:white}header>div,main{max-width:56rem;width:calc(100% - 2rem);margin:auto}
+header>div{min-height:70px;display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.brand{display:flex;align-items:center;gap:.6rem;font-weight:750;font-size:1.2rem}
+.mark{display:grid;place-items:center;width:40px;height:40px;background:#cceee1;color:var(--ink);border-radius:11px}
+svg{width:22px;height:22px;flex:none}main{padding:1.1rem 0 5rem}
+h1,h2,p{margin:0 0 .65rem}h1{font-size:clamp(1.75rem,5vw,2.35rem);line-height:1.15}
+h2{font-size:1.06rem}.muted,small{color:var(--muted);font-size:.94rem}small{display:block}
+button,input,select{min-height:52px;font:inherit;color:inherit;border:1px solid #a0babb;border-radius:12px;background:white;padding:.65rem .8rem}
+button{cursor:pointer;font-weight:650}button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #167c67;outline-offset:2px}
+.primary{color:white;background:var(--accent);border-color:var(--accent)}.full{width:100%}
+nav{display:flex;gap:.5rem;margin-bottom:1rem}nav:empty{display:none}
+nav button{display:flex;flex:1;min-width:0;align-items:center;justify-content:center;gap:.45rem}
+nav [aria-current=page]{color:#064d40;background:#cdeade;border-color:#70a99b}
+.card,.row{background:white;border:1px solid var(--line);border-radius:16px;padding:1rem;margin-bottom:.65rem}
+.login{max-width:28rem;margin:1.5rem auto;padding:1.3rem}.login button{margin-top:.6rem}
+label{display:grid;gap:.25rem;margin:.4rem 0 .75rem;font-weight:600}label input,label select{width:100%;min-width:0}
+.grid,.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.55rem}
+.tools{margin:.75rem 0}.tools button{min-height:52px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:.65rem;overflow-wrap:anywhere}
+.amount{text-align:right;flex:none}.amount strong{display:block;font-size:1.35rem}
+.tag{display:inline-block;border-radius:8px;padding:.2rem .5rem;margin:.25rem 0;background:#e3f4ea;color:#14523f;font-weight:700;font-size:.9rem}
+.tag.alert{background:#ffe4e1;color:#8c2220}.tag.warn{background:#fff0ce;color:#704300}
+.notice{padding:.8rem;border-radius:12px;background:#ddf2e9;color:#134a39}.notice:empty{display:none}.notice.error{background:#ffe4e1;color:#8c2220}
+.quantity{display:grid;grid-template-columns:55px 1fr 55px;gap:.55rem}.quantity button{font-size:1.35rem;background:#e3f3ec;color:var(--accent)}.quantity input{text-align:center;font-weight:750}
+dialog{border:1px solid var(--line);border-radius:17px;padding:1.15rem;color:inherit;width:min(31rem,calc(100% - 2rem));max-height:90vh}
+dialog::backdrop{background:#14323488}.actions{display:flex;gap:.55rem;flex-wrap:wrap;margin:.75rem 0 0}
+#codeOutput{overflow-wrap:anywhere;user-select:all;font-family:monospace}
+@media(max-width:540px){nav button{flex-direction:column;font-size:.87rem;padding:.4rem;min-height:64px}.row{padding:.75rem}.amount strong{font-size:1.15rem}}
+</style>
+</head>
+<body>
+<header><div><span class="brand"><span class="mark" id="mark"></span>Stock Planner</span><button id="logout" hidden>Sign out</button></div></header>
+<main>
+  <nav id="nav" aria-label="Main"></nav>
+  <p id="message" class="notice" role="status"></p>
+  <section class="card login" id="signin">
+    <h1>Sign in</h1>
+    <form id="workerForm">
+      <label>Staff access code<input id="accessCode" required type="password" autocomplete="off"></label>
+      <button class="primary full">Sign in</button>
+    </form>
+    <button class="full" id="adminLogin">Admin sign in</button>
+  </section>
+  <section id="screen"></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const screen = $('screen');
+let access = '', view, selected = 'Full Stock Record', factory = '', pendingUse;
+const icons = {stock:'M3 8v9l9 5 9-5V8l-9-5zM3 8l9 5 9-5m-9 5v9',
+  use:'M12 4v16M4 12h16', plan:'M4 20V4m0 16h16M8 16l4-5 3 2 5-7'};
+function icon(key) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const graphic = document.createElementNS(ns,'svg');
+  graphic.setAttribute('viewBox','0 0 24 24');
+  graphic.setAttribute('fill','none');
+  graphic.setAttribute('stroke','currentColor');
+  graphic.setAttribute('stroke-width','1.8');
+  graphic.setAttribute('stroke-linejoin','round');
+  graphic.setAttribute('aria-hidden','true');
+  const path = document.createElementNS(ns,'path');
+  path.setAttribute('d',icons[key]);
+  graphic.append(path);
+  return graphic;
+}
+$('mark').append(icon('stock'));
+function node(tag, text = '', css = '') {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  element.className = css;
+  return element;
+}
+function button(title, action, css = '') {
+  const element = node('button',title,css);
+  element.type = 'button';
+  element.onclick = action;
+  return element;
+}
+function field(title, input) {
+  const label = node('label',title);
+  label.append(input);
+  return label;
+}
+function select(values) {
+  const input = node('select');
+  input.append(...values.map(([value,text]) => new Option(text,value)));
+  return input;
+}
+const rpc = (name,...args) => new Promise((resolve,reject) =>
+  google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[name](...args));
+function notice(text,error = false) {
+  $('message').textContent = text;
+  $('message').className = 'notice' + (error ? ' error' : '');
+}
+function num(value) {
+  return value === '' || value == null ? '–' : new Intl.NumberFormat('en',{maximumFractionDigits:3}).format(value);
+}
+function today() {return new Date(Date.now()+8*3600000).toISOString().slice(0,10);}
+function factories() {return [...new Set(view.items.map(item => item.factory))];}
+function visibleItems() {return view.items.filter(item => item.factory === factory);}
+async function login(code) {
+  const controls = [...$('signin').querySelectorAll('button')];
+  controls.forEach(control => {control.disabled = true;});
+  notice('Signing in…');
+  try {
+    const next = await rpc('webView',code);
+    access = code;
+    view = next;
+    factory = factories()[0] || '';
+    selected = view.admin ? 'Full Stock Record' : 'Daily Use';
+    $('signin').hidden = true;
+    $('logout').hidden = false;
+    $('accessCode').value = '';
+    draw();
+    notice('');
+  } catch (error) {
+    notice(error.message,true);
+  } finally {
+    controls.forEach(control => {control.disabled = false;});
+  }
+}
+$('workerForm').onsubmit = event => {event.preventDefault();login($('accessCode').value.trim());};
+$('adminLogin').onclick = () => login('');
+$('logout').onclick = () => {
+  view = undefined; access = ''; pendingUse = undefined;
+  $('nav').replaceChildren(); screen.replaceChildren();
+  $('signin').hidden = false; $('logout').hidden = true;
+  notice('');
+};
+function draw() {
+  const tabs = view.admin ? [['Full Stock Record','stock'],['Daily Use','use'],['Estimated Monthly Use','plan']] : [['Daily Use','use']];
+  $('nav').replaceChildren(...tabs.map(([title,symbol]) => {
+    const entry = button(title,() => {selected=title;notice('');draw();});
+    entry.prepend(icon(symbol));
+    if (selected === title) entry.setAttribute('aria-current','page');
+    return entry;
+  }));
+  screen.replaceChildren(node('h1',selected));
+  if (!factory) {
+    screen.append(node('p','No factory items have been set up yet.','muted'));
+    return;
+  }
+  if (factories().length > 1) {
+    const factoryPicker = select(factories().map(name => [name,name]));
+    factoryPicker.value = factory;
+    factoryPicker.onchange = () => {factory = factoryPicker.value;draw();};
+    screen.append(field('Factory',factoryPicker));
+  } else screen.append(node('p',factory,'muted'));
+  if (selected === 'Daily Use') dailyUse();
+  else records(selected === 'Estimated Monthly Use');
+}
+function dailyUse() {
+  const form = node('form','','card');
+  const item = select(visibleItems().map(row => [row.code,row.name + ' · ' + row.unit]));
+  const quantity = node('input');
+  quantity.type = 'number'; quantity.min = '0.000001'; quantity.step = 'any'; quantity.required = true;
+  quantity.inputMode = 'decimal'; quantity.value = '1'; quantity.setAttribute('aria-label','Quantity used');
+  const step = difference => {quantity.value = String(Math.max(0,(Number(quantity.value)||0)+difference));};
+  const steps = node('div','','quantity');
+  const minus = button('−',() => step(-1));
+  const plus = button('+',() => step(1));
+  minus.setAttribute('aria-label','Decrease quantity');
+  plus.setAttribute('aria-label','Increase quantity');
+  steps.append(minus,quantity,plus);
+  const save = node('button','Save usage','primary full');
+  form.append(field('Item',item),field('Quantity used',steps),save);
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const signature = JSON.stringify([factory,item.value,quantity.valueAsNumber]);
+    if (pendingUse?.signature !== signature) pendingUse = {signature,id:crypto.randomUUID()};
+    save.disabled = true;
+    const active = view;
+    try {
+      await rpc('webUse',{factory,code:item.value,quantity:quantity.valueAsNumber,request:pendingUse.id},access);
+      if (view !== active) return;
+      pendingUse = undefined;
+      notice('Usage saved.');
+      quantity.value = '1';
+      if (view.admin) await reload();
+    } catch (error) {
+      if (view === active) notice(error.message,true);
+    } finally {save.disabled = false;}
+  };
+  screen.append(form);
+}
+function records(plan) {
+  const tools = node('div','','tools');
+  if (plan) tools.append(button('Set worker count',() => stockDialog('workers')),
+    button('Set usage estimate',() => stockDialog('estimate')));
+  else tools.append(button('Confirm stock count',() => stockDialog('balance')),
+    button('Add supplier order',() => stockDialog('order')),button('Receive order',() => stockDialog('receive')),
+    button('Staff access',staffDialog));
+  screen.append(tools);
+  const search = node('input');
+  search.type = 'search'; search.placeholder = 'Search items'; search.setAttribute('aria-label','Search items');
+  search.className = 'full';
+  const list = node('div');
+  const statusFilter = select([['all','All items'],['attention','Needs attention']]);
+  statusFilter.setAttribute('aria-label','Filter purchase status');
+  const filters = node('div','','grid'); filters.append(search); if (plan) filters.append(statusFilter);
+  screen.append(filters,list);
+  function paint() {
+    const term = search.value.toLowerCase().trim();
+    let rows = view.forecast.filter(row => row[0] === factory && String(row[2] + ' ' + row[1]).toLowerCase().includes(term));
+    if (plan && statusFilter.value === 'attention') rows = rows.filter(row => row[12] !== 'OK');
+    if (plan) rows.sort((a,b) => priority(a[12])-priority(b[12]));
+    list.replaceChildren(...rows.map(row => resultRow(row,plan)));
+    if (!rows.length) list.append(node('p','No matching items.','muted'));
+  }
+  search.oninput = statusFilter.onchange = paint;
+  paint();
+}
+function priority(status) {
+  if (status.startsWith('Urgent')) return 0;
+  if (status === 'Order now') return 1;
+  if (status === 'OK') return 3;
+  return 2;
+}
+function resultRow(row,plan) {
+  const item = node('article','','row');
+  const content = node('div');
+  const amount = node('div','','amount');
+  content.append(node('h2',row[2]));
+  if (plan) {
+    const status = row[12];
+    content.append(node('span',status,'tag ' + (priority(status) < 2 ? 'alert' : status === 'OK' ? '' : 'warn')));
+    if (row[9]) content.append(node('small','Stock may run out: ' + row[9]));
+    if (row[11]) content.append(node('small','Need stock by: ' + row[11]));
+    if (row[6] !== '') content.append(node('small','30-day estimate: ' + num(row[6]) + ' ' + row[3]));
+    if (row[8] > 0) content.append(node('small','Confirmed incoming: ' + num(row[8]) + ' ' + row[3]));
+    amount.append(node('strong',num(row[10])),node('small',row[10] === '' ? 'Check data' : 'Suggested order · ' + row[3]));
+  } else {
+    content.append(node('small',row[1] + ' · ' + row[3]));
+    if (row[12] === 'Verify stock balance') content.append(node('span','Verify balance','tag warn'));
+    amount.append(node('strong',num(row[7])),node('small','On hand'));
+  }
+  item.append(content,amount);
+  return item;
+}
+async function reload() {
+  const active = view;
+  const next = await rpc('webView',access);
+  if (view !== active) return;
+  view = next;
+  draw();
+}
+function modal(title) {
+  const panel = node('dialog');
+  panel.setAttribute('aria-label',title);
+  panel.append(node('h2',title));
+  panel.addEventListener('close',() => panel.remove(),{once:true});
+  document.body.append(panel);
+  return panel;
+}
+function stockDialog(mode) {
+  const titles = {balance:'Confirm stock count',order:'Add supplier order',receive:'Receive order',workers:'Set worker count',estimate:'Set usage estimate'};
+  const panel = modal(titles[mode]);
+  const form = node('form');
+  const items = visibleItems();
+  const orders = view.orders.filter(order => order.factory === factory);
+  const choices = select(mode === 'receive' ? orders.map(order => [order.row,
+    (items.find(item => item.code === order.code)?.name || order.code) + ' · ' + order.remaining + ' · ' + (order.due || 'No date')]) :
+    items.map(item => [item.code,item.name]));
+  const quantity = node('input');
+  quantity.type = 'number';quantity.min = '0';quantity.step = mode === 'workers' ? '1' : 'any';quantity.required = true;
+  const basedOnWorkers = select([['yes','Yes'],['no','No']]);
+  const baselineWorkers = node('input');
+  baselineWorkers.type = 'number';baselineWorkers.min = '1';baselineWorkers.step = '1';
+  const baselineField = field('Workers in the estimate month',baselineWorkers);
+  function estimateInputs() {
+    baselineField.hidden = basedOnWorkers.value !== 'yes';
+    baselineWorkers.required = !baselineField.hidden;
+  }
+  if (mode === 'estimate') {
+    choices.onchange = () => {
+      const saved = view.estimates.find(row => row.factory === factory && row.code === choices.value);
+      basedOnWorkers.value = saved?.basedOnWorkers === false ? 'no' : 'yes';
+      baselineWorkers.value = saved?.baselineWorkers ?? '';
+      quantity.value = saved?.monthly ?? '';
+      estimateInputs();
+    };
+    basedOnWorkers.onchange = estimateInputs;
+    choices.onchange();
+  }
+  const date = node('input');
+  date.type = 'date';date.value = today();date.required = true;
+  if (mode === 'workers') quantity.value = view.counts.find(row => row[0] === factory)?.[1] ?? '';
+  if (mode === 'receive') {
+    choices.onchange = () => {quantity.value = orders.find(order => order.row === Number(choices.value))?.remaining ?? '';};
+    choices.onchange();
+  }
+  if (mode !== 'workers') form.append(field(mode === 'receive' ? 'Order' : 'Item',choices));
+  form.append(field(mode === 'workers' ? 'Current workers' : mode === 'balance' ? 'End-of-day stock count' : mode === 'estimate' ? 'Monthly use estimate' : 'Quantity',quantity));
+  if (mode === 'estimate') form.append(field('Adjust for worker count?',basedOnWorkers),baselineField);
+  else if (mode !== 'workers') form.append(field(mode === 'order' ? 'Expected arrival date' : 'Date',date));
+  if (mode === 'balance') form.append(node('p','Use a closing count. Usage on that date is assumed to be included.','muted'));
+  const save = node('button','Save','primary');
+  save.disabled = mode === 'receive' && !orders.length;
+  if (save.disabled) form.append(node('p','There are no open orders for this factory.','muted'));
+  const feedback = node('p','','notice');
+  feedback.setAttribute('role','status');
+  const actions = node('div','','actions');
+  actions.append(save,button('Close',() => panel.close()));
+  form.append(feedback,actions);panel.append(form);panel.showModal();
+  form.onsubmit = async event => {
+    event.preventDefault();save.disabled = true;
+    const order = mode === 'receive' ? orders.find(entry => entry.row === Number(choices.value)) : null;
+    try {
+      await rpc('webStock',{mode,factory,code:order?.code || choices.value,row:order?.row || 0,
+        quantity:quantity.valueAsNumber,date:date.value,
+        basedOnWorkers:basedOnWorkers.value === 'yes',baselineWorkers:baselineWorkers.value});
+      panel.close();
+      await reload();notice('Saved.');
+    } catch (error) {
+      feedback.textContent = error.message; feedback.className = 'notice error';
+    } finally {save.disabled = false;}
+  };
+}
+function staffDialog() {
+  const panel = modal('Staff access');
+  const form = node('form');
+  const name = node('input');name.required = true;
+  const feedback = node('p','','notice');
+  const code = node('p');code.id = 'codeOutput';
+  const list = node('div');
+  const send = node('button','Create access code','primary');
+  function show() {
+    list.replaceChildren(...view.staff.map(staff => {
+      const line = node('div','','row');
+      line.append(node('span',staff.name + ' · ' + staff.factory),button('Revoke',async () => {
+        if (!window.confirm('Revoke access for ' + staff.name + '?')) return;
+        try {view.staff = (await rpc('webStaff',{id:staff.id})).staff;show();}
+        catch(error){feedback.textContent = error.message;}
+      }));
+      return line;
+    }));
+  }
+  form.append(field('Staff name',name),node('p','Factory: ' + factory,'muted'),send);
+  panel.append(form,feedback,code,list,button('Close',() => panel.close()));
+  show();panel.showModal();
+  form.onsubmit = async event => {
+    event.preventDefault();send.disabled = true;
+    try {
+      const result = await rpc('webStaff',{name:name.value,factory});
+      view.staff = result.staff;
+      feedback.textContent = 'Copy this code and send it privately to the staff member.';
+      code.textContent = result.code;
+      name.value = '';show();
+    } catch(error) {feedback.textContent = error.message;}
+    finally {send.disabled = false;}
+  };
+}
+</script>
+</body>
+</html>

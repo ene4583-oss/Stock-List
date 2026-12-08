@@ -14,6 +14,8 @@ function onOpen() {
 
 function setupStock() {
   const db = SpreadsheetApp.getActive();
+  const signedIn = Session.getActiveUser().getEmail().toLowerCase();
+  if (!db || !signedIn || signedIn !== db.getOwner()?.getEmail().toLowerCase()) throw new Error('Run setup as the sheet owner.');
   for (const [name, headers] of Object.entries(TABS)) {
     const sheet = db.getSheetByName(name) || db.insertSheet(name);
     header_(sheet, 1, headers);
@@ -25,8 +27,11 @@ function setupStock() {
   stock.getRange('E2:E').setNumberFormat('yyyy-mm-dd');
   stock.getRange('S2:S').setNumberFormat('yyyy-mm-dd');
   stock.getRange('U2:U').setNumberFormat('yyyy-mm-dd');
-  db.getSheetByName('Daily Use').getRange('A2:A').setNumberFormat('yyyy-mm-dd');
-  refreshForecast();
+  const daily = db.getSheetByName('Daily Use');
+  daily.getRange('A2:A').setNumberFormat('yyyy-mm-dd');
+  header_(daily,6,['Recorded by','Request ID']);
+  PropertiesService.getScriptProperties().setProperties({STOCK_DB:db.getId(),STOCK_OWNER:signedIn});
+  refreshForecast_(db);
 }
 
 function header_(sheet, column, values) {
@@ -62,14 +67,19 @@ function onEdit(event) {
       }
     }
   }
-  refreshForecast();
+  refreshForecast_(event.source);
 }
 
 function refreshForecast() {
+  const db = webDb_();
+  ownerOnly_();
+  refreshForecast_(db);
+}
+
+function refreshForecast_(db) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const db = SpreadsheetApp.getActive();
     const stock = db.getSheetByName('Full Stock Record');
     const usage = db.getSheetByName('Daily Use');
     const output = db.getSheetByName('Estimated Monthly Use');
@@ -230,4 +240,193 @@ function project_(today, stock, daily, incoming, lead, safety, horizon, pack) {
     if (offset >= Math.max(1,lead)) gap = Math.max(gap,daily * safety - balance);
   }
   return {short:firstShort,need:firstBelow,order:pretty_(Math.ceil(Math.max(0,gap) / pack - 1e-9) * pack),incoming:totalIncoming};
+}
+
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index').setTitle('Stock Planner')
+    .addMetaTag('viewport','width=device-width, initial-scale=1');
+}
+
+function webDb_() {
+  const id = PropertiesService.getScriptProperties().getProperty('STOCK_DB');
+  if (!id) throw new Error('Ask the sheet owner to run setupStock.');
+  return SpreadsheetApp.openById(id);
+}
+
+function ownerOnly_() {
+  const owner = PropertiesService.getScriptProperties().getProperty('STOCK_OWNER');
+  if (!owner || Session.getActiveUser().getEmail().toLowerCase() !== owner ||
+      Session.getEffectiveUser().getEmail().toLowerCase() !== owner) throw new Error('Sign in with the sheet owner’s Google account.');
+  return owner;
+}
+
+function tokenHash_(token) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token));
+}
+
+function user_(token) {
+  if (!token) return {name:ownerOnly_(), admin:true};
+  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) throw new Error('Enter a valid access code.');
+  const record = PropertiesService.getScriptProperties().getProperty('STAFF_' + tokenHash_(token));
+  if (!record) throw new Error('Enter a valid access code.');
+  return {...JSON.parse(record), admin:false};
+}
+
+function models_(db) {
+  const stock = db.getSheetByName('Full Stock Record');
+  const zone = db.getSpreadsheetTimeZone();
+  return {items:table_(stock,1,13).filter(row => row[0] && row[1] && row[2]),
+    orders:table_(stock,16,7), counts:table_(stock,24,2), stock,
+    zone, today:day_(new Date(),zone)};
+}
+
+function webView(token) {
+  const user = user_(token);
+  const db = webDb_();
+  const model = models_(db);
+  const items = model.items.filter(row => user.admin || key_(row[0],'') === key_(user.factory,''))
+    .map(row => ({factory:String(row[0]), code:String(row[1]), name:String(row[2]), unit:String(row[3])}));
+  const view = {admin:user.admin, name:user.admin ? '' : user.name, items};
+  if (!user.admin) return view;
+  view.forecast = calculate_(model.items,table_(db.getSheetByName('Daily Use'),1,5),
+    model.orders,model.counts,model.today,model.zone);
+  view.estimates = model.items.map(row => ({factory:String(row[0]),code:String(row[1]),
+    basedOnWorkers:yes_(row[6]), baselineWorkers:number_(row[10]), monthly:number_(row[11])}));
+  view.counts = model.counts.filter(row => row[0]).map(row => [String(row[0]),number_(row[1])]);
+  view.staff = staffCodes_();
+  view.orders = model.orders.flatMap((row,index) => {
+    const remaining = (number_(row[2]) ?? 0) - (number_(row[4]) ?? 0);
+    return row[0] && row[1] && remaining > 0 && !yes_(row[6])
+      ? [{row:index+2, factory:String(row[0]), code:String(row[1]), remaining, due:iso_(day_(row[3],model.zone))}] : [];
+  });
+  return view;
+}
+
+function staffCodes_() {
+  return Object.entries(PropertiesService.getScriptProperties().getProperties()).filter(([key]) => key.startsWith('STAFF_'))
+    .map(([key,value]) => ({id:key.slice(6),...JSON.parse(value)}));
+}
+
+function webStaff(input) {
+  ownerOnly_();
+  const properties = PropertiesService.getScriptProperties();
+  if (input.id) {
+    if (typeof input.id !== 'string' || !/^[a-z0-9_=-]+$/i.test(input.id)) throw new Error('Invalid account.');
+    properties.deleteProperty('STAFF_' + input.id);
+    return {staff:staffCodes_()};
+  }
+  const name = String(input.name || '').trim();
+  const factory = String(input.factory || '');
+  if (!name || name.length > 100 || !models_(webDb_()).items.some(row => key_(row[0],'') === key_(factory,''))) {
+    throw new Error('Enter a name and select a factory.');
+  }
+  const code = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g,'');
+  properties.setProperty('STAFF_' + tokenHash_(code),JSON.stringify({name, factory}));
+  return {code, staff:staffCodes_()};
+}
+
+function lockedWeb_(action) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const result = action();
+    SpreadsheetApp.flush();
+    return result;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function webUse(input, token) {
+  return lockedWeb_(() => {
+    const actor = user_(token);
+    const db = webDb_();
+    const model = models_(db);
+    const item = model.items.find(row => key_(row[0],row[1]) === key_(input.factory,input.code));
+    const amount = number_(input.quantity);
+    if (!item || amount === null || amount <= 0 || amount > 1e9 ||
+        (typeof input.request !== 'string' || !/^[a-f0-9-]{36}$/i.test(input.request)) ||
+        (!actor.admin && key_(item[0],'') !== key_(actor.factory,''))) throw new Error('Select an item and enter a valid quantity.');
+    const sheet = db.getSheetByName('Daily Use');
+    if (sheet.getLastRow() > 1 && sheet.getRange(2,7,sheet.getLastRow()-1,1)
+        .createTextFinder(input.request).matchEntireCell(true).findNext()) return true;
+    const workers = model.counts.find(row => key_(row[0],'') === key_(item[0],''))?.[1] ?? '';
+    sheet.appendRow([iso_(model.today),literal_(item[0]),literal_(item[1]),amount,workers,literal_(actor.name),input.request]);
+    return true;
+  });
+}
+
+function literal_(value) {
+  return typeof value === 'string' && /^[=+\-@]/.test(value) ? "'" + value : value;
+}
+
+function webStock(input) {
+  ownerOnly_();
+  return lockedWeb_(() => {
+    const model = models_(webDb_());
+    const item = model.items.find(row => key_(row[0],row[1]) === key_(input.factory,input.code));
+    if (input.mode === 'workers') {
+      const count = number_(input.quantity);
+      if (!Number.isInteger(count) || !model.items.some(row => key_(row[0],'') === key_(input.factory,''))) {
+        throw new Error('Choose a factory and enter a whole worker count.');
+      }
+      const index = model.counts.findIndex(row => key_(row[0],'') === key_(input.factory,''));
+      const row = index < 0 ? nextRow_(model.counts,model.stock) : index+2;
+      model.stock.getRange(row,24,1,2).setValues([[literal_(input.factory),count]]);
+      return true;
+    }
+    if (!item) throw new Error('Choose a factory and item.');
+    if (input.mode === 'estimate') {
+      const monthly = number_(input.quantity);
+      const workers = number_(input.baselineWorkers);
+      if (monthly === null || (input.basedOnWorkers && (!Number.isInteger(workers) || workers < 1))) {
+        throw new Error('Enter a monthly estimate and the worker count it was based on.');
+      }
+      const index = table_(model.stock,1,13).findIndex(row => key_(row[0],row[1]) === key_(item[0],item[1]));
+      model.stock.getRange(index+2,7).setValue(input.basedOnWorkers ? 'Yes' : 'No');
+      model.stock.getRange(index+2,11,1,2).setValues([[input.basedOnWorkers ? workers : '',monthly]]);
+      return true;
+    }
+    if (input.mode === 'balance') {
+      const amount = number_(input.quantity);
+      const date = day_(input.date,model.zone);
+      if (amount === null || date === null || date > model.today) throw new Error('Enter the closing balance and its date.');
+      const index = table_(model.stock,1,13).findIndex(row => key_(row[0],row[1]) === key_(item[0],item[1]));
+      model.stock.getRange(index+2,5,1,2).setValues([[iso_(date),amount]]);
+      model.stock.getRange(index+2,13).setValue('Yes');
+      return true;
+    }
+    if (input.mode === 'order') {
+      const qty = number_(input.quantity);
+      const due = day_(input.date,model.zone);
+      if (!(qty > 0) || due === null || due < model.today) throw new Error('Enter order quantity and the expected arrival date.');
+      model.stock.getRange(nextRow_(model.orders,model.stock),16,1,7)
+        .setValues([[literal_(item[0]),literal_(item[1]),qty,iso_(due),'','','']]);
+      return true;
+    }
+    if (input.mode === 'receive') {
+      const order = model.orders[input.row-2];
+      if (!order || key_(order[0],order[1]) !== key_(item[0],item[1]) || yes_(order[6]) || number_(order[4]) > 0) {
+        throw new Error('This order is no longer available.');
+      }
+      const qty = number_(input.quantity);
+      const date = day_(input.date,model.zone);
+      if (!(qty > 0) || qty > number_(order[2]) || date === null || date > model.today) {
+        throw new Error('Check the received quantity and actual arrival date.');
+      }
+      // One receipt per shipment row. Split the outstanding portion before recording.
+      if (qty < number_(order[2])) throw new Error('For a partial delivery, split the shipment into two order rows in the Sheet.');
+      model.stock.getRange(input.row,20,1,2).setValues([[qty,iso_(date)]]);
+      return true;
+    }
+    throw new Error('Unknown stock action.');
+  });
+}
+
+function nextRow_(rows, sheet) {
+  let index = rows.length - 1;
+  while (index >= 0 && !rows[index].some(value => value !== '')) index--;
+  const row = index + 3;
+  if (row > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(), row - sheet.getMaxRows());
+  return row;
 }

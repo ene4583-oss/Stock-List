@@ -23,3 +23,11 @@ The private November import uses the original **Full Stock** column BB balance a
 - Keep the workbook private. Google Sheets sharing grants visibility to the workbook; this version has no separate worker login portal.
 
 Run `node --test forecast.test.cjs` for the offline calculation checks.
+
+## Online web app
+
+In the bound project, add an HTML file named **Index** and paste `Index.html`. Run `setupStock` again as the owner to bind the workbook and add these two usage audit columns without erasing records. Deploy as a Web app, executing as **Me**. To let staff access without a Google account, set access to **Anyone**, while keeping the spreadsheet itself private. Open the deployed URL as the owner to use **Admin sign in**; the deployment must supply the owner email for this check.
+
+The admin sees **Full Stock Record**, **Daily Use** and **Estimated Monthly Use**. On **Full Stock Record** use **Staff access** to issue an individual access code for the selected factory. Send it privately and revoke it when a worker no longer needs access. Staff only see their factory’s items and the usage form. No stock or purchasing values are sent to their browser.
+
+Admins can record dated balances, place orders and receive full shipments online. Record partial deliveries as separate shipment rows in the Sheet. **Estimated Monthly Use** lets admins update worker counts and usage estimates. Forecasts shown online are recalculated on load; use the Sheet menu to refresh its output tab after web entry.
