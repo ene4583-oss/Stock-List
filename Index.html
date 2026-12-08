@@ -90,8 +90,20 @@ function select(values) {
   input.append(...values.map(([value,text]) => new Option(text,value)));
   return input;
 }
-const rpc = (name,...args) => new Promise((resolve,reject) =>
-  google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[name](...args));
+function rpc(action, input) {
+  return new Promise((resolve,reject) => {
+    if (!globalThis.google?.script?.run) {
+      reject(new Error('Open the deployed web app URL ending in /exec.'));
+      return;
+    }
+    const runner = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+    if (typeof runner.stockWebV1 !== 'function') {
+      reject(new Error('Code.gs and Index.html are from different versions. Replace both files, then deploy a new version.'));
+      return;
+    }
+    runner.stockWebV1(action,input ?? null);
+  });
+}
 function notice(text,error = false) {
   $('message').textContent = text;
   $('message').className = 'notice' + (error ? ' error' : '');
@@ -159,7 +171,7 @@ function dailyUse() {
     save.disabled = true;
     const active = view;
     try {
-      await rpc('webUse',{factory,code:item.value,quantity:quantity.valueAsNumber,request:pendingUse.id},'');
+      await rpc('webUse',{factory,code:item.value,quantity:quantity.valueAsNumber,request:pendingUse.id});
       if (view !== active) return;
       pendingUse = undefined;
       notice('Usage saved.');

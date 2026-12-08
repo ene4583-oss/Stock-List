@@ -712,3 +712,16 @@ function webAppend_(sheet,width,rows,column = 1) {
   if (extra > 0) sheet.insertRowsAfter(sheet.getMaxRows(),extra);
   sheet.getRange(start,column,rows.length,width).setValues(rows);
 }
+
+/** Stable entry point for the stock web page. */
+function stockWebV1(action, input) {
+  ownerOnly_();
+  switch (action) {
+    case 'webCurrent': return webCurrent();
+    case 'webUse': return webUse(input, '');
+    case 'webStock': return webStock(input);
+    case 'webImportMonth': return webImportMonth(input);
+    case 'webConfirmTest': return webConfirmTest();
+    default: throw new Error('Unknown stock action.');
+  }
+}

@@ -119,3 +119,32 @@ test('bulk test confirmation changes only the marker and skips missing balances'
   assert.deepEqual(JSON.parse(JSON.stringify(result)),{ready:1,skipped:1});
   assert.deepEqual(JSON.parse(JSON.stringify(writes)),[[[2,13,3,1],[['Test'],['Yes'],['No']]]]);
 });
+
+test('web page reports mismatched deployments and sends requests through a fixed entry point', async () => {
+  const html = readFileSync('Index.html','utf8');
+  const script = html.split('<script>')[1].split('</script>')[0];
+  new vm.Script(script);
+  const client = vm.createContext({});
+  const body = script.slice(script.indexOf('function rpc('),script.indexOf('function notice('));
+  vm.runInContext(body,client);
+  await assert.rejects(client.rpc('webCurrent'), /ending in \/exec/);
+  client.google = {script:{run:{withSuccessHandler(resolve) {
+    return {withFailureHandler() {return client.missing ? {} :
+      {stockWebV1(action,input) {resolve([action,input]);}};}};
+  }}}};
+  client.missing = true;
+  await assert.rejects(client.rpc('webCurrent'), /different versions/);
+  client.missing = false;
+  assert.deepEqual(await client.rpc('webConfirmTest'),['webConfirmTest',null]);
+});
+
+test('web dispatcher allows known actions and checks ownership before routing', () => {
+  const context = vm.createContext({});
+  vm.runInContext(readFileSync('Code.gs','utf8'),context);
+  context.ownerOnly_ = () => {throw Error('Access denied');};
+  context.webConfirmTest = () => 'done';
+  assert.throws(() => context.stockWebV1('webConfirmTest', null), /Access denied/);
+  context.ownerOnly_ = () => {};
+  assert.equal(context.stockWebV1('webConfirmTest',null),'done');
+  assert.throws(() => context.stockWebV1('setupStock',null), /Unknown stock action/);
+});
