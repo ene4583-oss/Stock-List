@@ -1,0 +1,25 @@
+# Stock planning
+
+A bound Google Sheets script with exactly three operational tabs.
+
+| Tab | Use |
+| --- | --- |
+| Full Stock Record | One dated end-of-day stock balance per factory and item, with supplier orders in P:V and each factory's current headcount in X:Y. |
+| Daily Use | One row per item, factory and usage entry. Today's worker count is copied from Full Stock Record when a new entry is filled. |
+| Estimated Monthly Use | The script recalculates this output from the other two tabs. |
+
+## Install
+
+Open a new Google Sheet, or convert the private November planning workbook to Google Sheets. Use **Extensions → Apps Script**, paste `Code.gs`, save, then run `setupStock` once. Refresh the sheet to see the **Stock planning** menu. Manual edits in the input tabs automatically refresh the forecast. Use **Stock planning → Refresh forecast** when opening on a new day without making an edit. No Advanced Sheets service is needed. The project repository contains no company data.
+
+The private November import uses the original **Full Stock** column BB balance and daily quantities from that same tab. It treats 30 November as an end-of-day reference date. The original workbook contains separate daily figures that do not always match Full Stock, so the import does not combine the two sets. All imported rows share a temporary warehouse label because the source does not identify separate per-factory balances. Confirm the correct allocation before planning. When changing a factory key, use the same value in every input section and Daily Use.
+
+## Operate
+
+- Confirm or replace each imported reference balance and date before using it for live ordering. Mark **Confirmed current?** Yes once the balance and subsequent movements are reliable. Usage and receipts after the snapshot date update the balance. Snapshot-day transactions are assumed to be included already.
+- Set **Current workers** once per factory in X:Y. For headcount-driven products, set **Worker-based?** Yes and enter the workforce that produced the monthly baseline. With at least seven recent days that have recorded headcounts, the model instead uses observed usage per worker. For other items it uses observed daily usage or an explicit monthly estimate. Blank usage days are ignored; enter zero for a confirmed zero-usage day.
+- For an outstanding order, enter the item, quantity and expected date in P:V. Once goods arrive, fill the received quantity and actual date. If a single order is delivered across different dates, split it into shipment rows. Cancelled, undated and overdue outstanding quantities do not count as available stock. A confirmed shipment contributes only on its expected date and only within the planning horizon.
+- **Order now** means the forecast hits the safety threshold within the lead time. **Urgent – expedite** means stock is projected to turn negative before a standard order can cover it. **Order qty** is computed for the next 30 days plus lead time and rounded to the pack size. The default lead and safety buffers are three days each; edit per item when known. A near-term shortage may require moving an existing delivery forward.
+- Keep the workbook private. Google Sheets sharing grants visibility to the workbook; this version has no separate worker login portal.
+
+Run `node --test forecast.test.cjs` for the offline calculation checks.
